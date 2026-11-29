@@ -6,20 +6,15 @@
 
 namespace
 {
-	UViewModelBase* FindOwnedViewModel(const TArray<TObjectPtr<UViewModelBase>>& InViewModels, const AActor* Owner, const UClass* ViewModelClass)
+	void ValidateViewModelClass(const UClass* ViewModelClass, const TCHAR* Caller)
 	{
-		if (!IsValid(Owner)) return nullptr;
+		checkf(IsValid(ViewModelClass), TEXT("VM %s 收到空 ViewModelClass"), Caller);
 
-		for (const TObjectPtr<UViewModelBase>& Entry : InViewModels)
+		if (ViewModelClass->HasAnyClassFlags(CLASS_Abstract))
 		{
-			UViewModelBase* ViewModel = Entry.Get();
-			if (!IsValid(ViewModel)) continue;
-			if (ViewModel->GetOwnerActor() != Owner) continue;
-			if (IsValid(ViewModelClass) && ViewModel->GetClass() != ViewModelClass) continue;
-
-			return ViewModel;
+			UE_LOG(LogTemp, Fatal, TEXT("VM %s 收到的 %s 是 Abstract 类，无法创建实例"),
+				Caller, *ViewModelClass->GetName());
 		}
-		return nullptr;
 	}
 }
 
@@ -42,7 +37,7 @@ void UViewModelWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 
-	UWorld* World = GetWorld();
+	const UWorld* World = GetWorld();
 	if (!IsValid(World)) return;
 
 	ActorDestroyedHandle = World->AddOnActorDestroyedHandler(
@@ -65,25 +60,127 @@ void UViewModelWorldSubsystem::Deinitialize()
 		ViewModel->Deinitialize();
 	}
 
+	PendingReadyCallbacks.Reset(); 
+
 	ViewModels.Empty();
-	OnViewModelReady.Clear();
+	JudgeInstances.Empty();
 
 	Super::Deinitialize();
 }
 
-UViewModelBase* UViewModelWorldSubsystem::GetOrCreateByClass(AActor* Owner, const TSubclassOf<UViewModelBase> ViewModelClass)
+UViewModelBase* UViewModelWorldSubsystem::GetByClass(AActor* Owner, const TSubclassOf<UViewModelBase> ViewModelClass,
+                                                     UObject* Context, TFunction<void(UViewModelBase*)> Callback)
 {
-	if (!IsValid(Owner) || !ViewModelClass) return nullptr;
+	ValidateViewModelClass(ViewModelClass, TEXT("GetByClass"));
 
-	if (UViewModelBase* Existing = FindOwnedViewModel(ViewModels, Owner, ViewModelClass))
+	UViewModelBase* Judge = GetOrCreateJudge(ViewModelClass);
+	if (!IsValid(Judge)) return nullptr;
+
+	if (!IsValid(Owner))
 	{
-		return Existing;
+		UE_LOG(LogTemp, Error, TEXT("VM Get[%s] 的宿主 Actor 无效"), *ViewModelClass->GetName());
+		return Judge;
 	}
 
-	UViewModelBase* ViewModel = NewObject<UViewModelBase>(Owner, ViewModelClass);
+	UViewModelBase* ViewModel = FindByClass(Owner, ViewModelClass);
+	if (!ViewModel)
+	{
+		if (!Judge->CanCreateFor(FViewModelHostInfo::Build(Owner)))
+		{
+			return Judge;
+		}
+
+		ViewModel = CreateByClass(Owner, ViewModelClass);
+	}
+
+	if (!IsValid(ViewModel)) return Judge;
+
+	if (Callback)
+	{
+		if (IsValid(Context))
+		{
+			PendingReadyCallbacks.FindOrAdd(ViewModel).Add(Context, MoveTemp(Callback));
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("VM Get[%s] 传了 Callback 但 Context 无效，回调被丢弃"),
+				*ViewModelClass->GetName());
+		}
+	}
+
+	ViewModel->TryBindSource();
+
+	if (ViewModel->IsReady())
+	{
+		FlushReadyCallbacks(ViewModel);
+	}
+
+	return ViewModel;
+}
+
+void UViewModelWorldSubsystem::FlushReadyCallbacks(UViewModelBase* ViewModel) 
+{
+	if (!IsValid(ViewModel)) return;
+
+	TMap<TWeakObjectPtr<UObject>, TFunction<void(UViewModelBase*)>> Waiters;
+	if (!PendingReadyCallbacks.RemoveAndCopyValue(ViewModel, Waiters)) return;
+
+	for (auto& [Context, Callback] : Waiters)
+	{
+		if (!Context.IsValid() || !Callback) continue;
+
+		Callback(ViewModel);
+	}
+}
+
+void UViewModelWorldSubsystem::NotifyHostDataSourceReady(AActor* Host) 
+{
+	if (!IsValid(Host)) return;
+
+	TArray<TWeakObjectPtr<UViewModelBase>> Targets;
+	for (const TObjectPtr<UViewModelBase>& Entry : ViewModels)
+	{
+		UViewModelBase* ViewModel = Entry.Get();
+		if (!IsValid(ViewModel) || ViewModel->IsReady()) continue;
+		if (ViewModel->GetOwnerActor() != Host) continue;
+
+		Targets.Add(ViewModel);
+	}
+
+	for (const TWeakObjectPtr<UViewModelBase>& Target : Targets)
+	{
+		UViewModelBase* ViewModel = Target.Get();
+		if (!IsValid(ViewModel)) continue;
+
+		ViewModel->TryBindSource(); 
+
+		if (ViewModel->IsReady())
+		{
+			FlushReadyCallbacks(ViewModel);
+		}
+	}
+}
+
+UViewModelBase* UViewModelWorldSubsystem::CreateByClass(AActor* Owner, const TSubclassOf<UViewModelBase> ViewModelClass)
+{
+	ValidateViewModelClass(ViewModelClass, TEXT("CreateByClass"));
+	if (!IsValid(Owner))
+	{
+		UE_LOG(LogTemp, Error, TEXT("VM %s 有无效的宿主，无法创建"), *ViewModelClass->GetName());
+		return nullptr;
+	}
+
+	UViewModelBase* ViewModel = NewObject<UViewModelBase>(this, ViewModelClass);
 	if (!IsValid(ViewModel)) return nullptr;
 
 	ViewModel->InitializeContext(Owner);
+
+	if (ViewModel->GetState() == EViewModelState::Denied)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("VM %s 被 CanCreateFor 拒绝，未注册"), *ViewModelClass->GetName());
+		return nullptr;
+	}
+
 	ViewModels.Add(ViewModel);
 
 	return ViewModel;
@@ -91,12 +188,44 @@ UViewModelBase* UViewModelWorldSubsystem::GetOrCreateByClass(AActor* Owner, cons
 
 UViewModelBase* UViewModelWorldSubsystem::FindByClass(AActor* Owner, const TSubclassOf<UViewModelBase> ViewModelClass) const
 {
-	return FindOwnedViewModel(ViewModels, Owner, ViewModelClass);
+	if (!IsValid(Owner) || !IsValid(ViewModelClass)) return nullptr;
+
+	for (const TObjectPtr<UViewModelBase>& Entry : ViewModels)
+	{
+		UViewModelBase* ViewModel = Entry.Get();
+		if (!IsValid(ViewModel)) continue;
+		if (ViewModel->GetOwnerActor() != Owner) continue;
+		if (ViewModel->GetClass() != ViewModelClass) continue;
+
+		return ViewModel;
+	}
+	return nullptr;
 }
 
-void UViewModelWorldSubsystem::NotifyViewModelReady(UViewModelBase* ViewModel) const
+UViewModelBase* UViewModelWorldSubsystem::GetOrCreateJudge(UClass* ViewModelClass)
 {
-	OnViewModelReady.Broadcast(IsValid(ViewModel) ? ViewModel->GetOwnerActor() : nullptr, ViewModel);
+	ValidateViewModelClass(ViewModelClass, TEXT("GetOrCreateJudge"));
+
+	if (const TObjectPtr<UViewModelBase>* Existing = JudgeInstances.Find(ViewModelClass))
+	{
+		if (UViewModelBase* Cached = *Existing; IsValid(Cached))
+		{
+			return Cached;
+		}
+		JudgeInstances.Remove(ViewModelClass);
+	}
+
+	UViewModelBase* Judge = NewObject<UViewModelBase>(this, ViewModelClass);
+	if (!IsValid(Judge))
+	{
+		UE_LOG(LogTemp, Fatal, TEXT("VM GetOrCreateJudge NewObject 失败"));
+		return nullptr;
+	}
+
+	Judge->InitializeContext(nullptr);
+	JudgeInstances.Add(ViewModelClass, Judge);
+
+	return Judge;
 }
 
 void UViewModelWorldSubsystem::Remove(AActor* Owner)
@@ -110,6 +239,7 @@ void UViewModelWorldSubsystem::Remove(AActor* Owner)
 		if (ViewModel->GetOwnerActor() != Owner) continue;
 
 		ViewModel->Deinitialize();
+		PendingReadyCallbacks.Remove(ViewModel);
 	}
 
 	ViewModels.RemoveAll([Owner](const TObjectPtr<UViewModelBase>& Entry)

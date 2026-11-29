@@ -85,15 +85,3 @@ void ACharacterBase::InitAbilityInfo()
 {
 	
 }
-
-void ACharacterBase::OnWidgetComponentInitialized()
-{
-	for (const UKitsuneWidgetComponent* WidgetComp : {DamagePopupComp, CharacterStateComp})
-	{
-		if (!WidgetComp)continue;
-		if (UCharacterWidgetBase* StateWidget = Cast<UCharacterWidgetBase>(WidgetComp->GetUserWidgetObject()))
-		{
-			StateWidget->OnBindAndInitialized(this);
-		}
-	}
-}

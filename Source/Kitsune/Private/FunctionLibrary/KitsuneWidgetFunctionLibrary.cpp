@@ -1,8 +1,6 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "FunctionLibrary/KitsuneWidgetFunctionLibrary.h"
 
+#include "GameplayTag/KitsuneGameplayTag.h"
 #include "UISettings/KitsuneUIDeveloperSettings.h"
 
 TSoftClassPtr<UWidgetActivatableBase> UKitsuneWidgetFunctionLibrary::GetScreenSoftWidgetClassByTag(
@@ -23,6 +21,19 @@ FCategoryInfoGroup UKitsuneWidgetFunctionLibrary::GetCategoryNameByModuleTag(con
 		TEXT("无该 %s 模块对应的分类名字"), *ModuleTag.ToString());
 	
 	return Settings->CategoryDisplayGroups.FindRef(ModuleTag);
+}
+
+const TMap<FName, FInventoryCategoryConfig>& UKitsuneWidgetFunctionLibrary::GetInventoryCategoryInfoMap()
+{
+	static const TMap<FName, FInventoryCategoryConfig> EmptyMap;
+
+	const UKitsuneUIDeveloperSettings* Settings = GetDefault<UKitsuneUIDeveloperSettings>();
+	if (!Settings) return EmptyMap;
+
+	const FCategoryInfoGroup* CategoryGroup =
+		Settings->CategoryDisplayGroups.Find(KitsuneGameplayTags::UI_CategoryDisplay_Inventory_Item);
+
+	return CategoryGroup ? CategoryGroup->CategoryInfo : EmptyMap;
 }
 
 

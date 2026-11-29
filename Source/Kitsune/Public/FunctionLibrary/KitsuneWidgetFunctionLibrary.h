@@ -26,5 +26,7 @@ public:
 	static FCategoryInfoGroup GetCategoryNameByModuleTag(UPARAM(meta=(Categories="UI.CategoryDisplay"))
 		const FGameplayTag ModuleTag);
 
+	static const TMap<FName, FInventoryCategoryConfig>& GetInventoryCategoryInfoMap();
+
 };
 

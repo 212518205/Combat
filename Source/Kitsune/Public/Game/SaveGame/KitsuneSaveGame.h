@@ -1,5 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -39,15 +37,6 @@ USTRUCT()
 struct FGlobalSaveData
 {
 	GENERATED_BODY()
-	
-	UPROPERTY()
-	int64 NextPlayerUID = 1000;
-	
-	UPROPERTY()
-	TArray<int64> KnownPlayerUIDs;
-	
-	UPROPERTY()
-	TMap<FString, int64> PlayerCredentialToUID;
 	
 };
 

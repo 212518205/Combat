@@ -1,4 +1,3 @@
-// [VMREFACTOR] 新增文件：数据源 = UInventoryComponent
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,7 +9,6 @@ class UInventoryComponent;
 class UInventoryItemInstance;
 class UInventorySlotData;
 
-/** [VMREFACTOR] 从 PlayerViewModel.h 搬过来的分类镜像容器 */
 USTRUCT()
 struct FInventoryCategoryItems
 {
@@ -24,7 +22,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCategoryCapacityChangedDelegate,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInventoryItemChangedDelegate, UInventoryItemInstance*, ItemInstance, EInventoryItemChangeType, ChangeType);
 
 /**
- * [VMREFACTOR] 背包镜像：只给 IsLocallyControlled() 的 Pawn 建（背包数据只有自主代理有）
+ * 
  */
 UCLASS()
 class KITSUNE_API UInventoryViewModel : public UViewModelBase
@@ -32,10 +30,7 @@ class KITSUNE_API UInventoryViewModel : public UViewModelBase
 	GENERATED_BODY()
 
 public:
-	virtual void Deinitialize() override;
-
-	/** [VMREFACTOR] 幂等：先解绑再绑 */
-	void BindInventoryComponent(UInventoryComponent* ISC);
+	virtual bool CanCreateFor(const FViewModelHostInfo& HostInfo) const override;
 
 	UPROPERTY(BlueprintAssignable, Category = "ViewModel | Delegate")
 	FOnCategoryCapacityChangedDelegate CategoryCapacityChanged;
@@ -43,11 +38,16 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ViewModel | Delegate")
 	FOnInventoryItemChangedDelegate OnInventoryItemChanged;
 
-	/***  库存查询   ***/
-	TArray<TPair<FName, FText>> GetAllInventoryCategories() const;
+	/***  库存查询   `BC@` ***/
+	static TArray<TPair<FName, FText>> GetAllInventoryCategories();
 	TArray<UInventorySlotData*> GetDisplaySlotsByCategory(FName CategoryID) const;
-	int32 GetCategoryCapacity(const FName CategoryID) const;
+	
+protected:
+	virtual UObject* ResolveSource() const override;
 
+	virtual void OnBind(UObject* Source) override;
+	virtual void OnSync(UObject* Source) override;
+	virtual void OnSourceLost() override; 
 private:
 	UFUNCTION()
 	void HandleCategoryCapacityChanged(FName CategoryID, int32 CategoryCapacity);
@@ -55,14 +55,11 @@ private:
 	UFUNCTION()
 	void HandleInventoryItemChanged(UInventoryItemInstance* ItemInstance, EInventoryItemChangeType ChangeType);
 
-	void RebuildInventoryMirror(const UInventoryComponent* ISC);
-
 	UPROPERTY(Transient)
 	TMap<FName, int32> CapacityByCategory;
 
 	UPROPERTY(Transient)
 	TMap<FName, FInventoryCategoryItems> ItemsByCategory;
 
-	/** [VMREFACTOR] 只存 weak 数据源：不反向保活 Gameplay 对象 */
 	TWeakObjectPtr<UInventoryComponent> CachedISC;
 };

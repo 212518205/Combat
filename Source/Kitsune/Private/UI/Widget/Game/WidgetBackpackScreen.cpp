@@ -2,34 +2,60 @@
 
 #include "Inventory/InventoryComponent.h"
 #include "UI/DataObjects/Inventory/InventorySlotData.h"  
-// [VMREFACTOR] 从 UPlayerViewModel 切到 UInventoryViewModel
 #include "UI/ViewModel/InventoryViewModel.h"
 #include "UI/ViewModel/ViewModelWorldSubsystem.h"
 #include "UI/Widget/Components/KitsuneCommonTileView.h"
 #include "UI/Widget/Components/KitsuneTabListWidgetBase.h"
 
-UInventoryViewModel* UWidgetBackpackScreen::GetInventoryViewModel()
-{
-	UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this);
-	return VMReg ? VMReg->Find<UInventoryViewModel>(GetOwningPlayerPawn()) : nullptr;
-}
-
 void UWidgetBackpackScreen::NativeOnActivated()
 {
 	Super::NativeOnActivated();
+	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
+	{
+		VMReg->Get<UInventoryViewModel>(GetOwningPlayerPawn(), this,
+			[this](UInventoryViewModel* ReadyVM)
+			{
+				BindInventoryViewModel(ReadyVM);
+			});
+	}
 
-	for (const auto& [CategoryID, DisplayName] : GetAllCategoryItems())
+	for (const auto& [CategoryID, DisplayName] : UInventoryViewModel::GetAllInventoryCategories())
 	{
 		if (TabList_BagCategory->GetTabButtonBaseByID(CategoryID))continue;
 		TabList_BagCategory->RequestRegisterTab(CategoryID, DisplayName);
 	}
+}
 
-	// [VMREFACTOR] AddUnique：界面反复激活不会叠加委托
-	if (UInventoryViewModel* VM = GetInventoryViewModel())
+void UWidgetBackpackScreen::NativeOnDeactivated()
+{
+	if (UInventoryViewModel* VM = BoundInventoryViewModel.Get())
 	{
-		VM->CategoryCapacityChanged.AddUniqueDynamic(this, &ThisClass::HandleCapacityChanged);
-		VM->OnInventoryItemChanged.AddUniqueDynamic(this, &ThisClass::HandleInventoryItemChanged);
+		VM->CategoryCapacityChanged.RemoveDynamic(this, &ThisClass::HandleCapacityChanged);
+		VM->OnInventoryItemChanged.RemoveDynamic(this, &ThisClass::HandleInventoryItemChanged);
 	}
+	BoundInventoryViewModel = nullptr;
+
+	Super::NativeOnDeactivated();
+}
+
+void UWidgetBackpackScreen::BindInventoryViewModel(UInventoryViewModel* VM)
+{
+	if (BoundInventoryViewModel.Get() == VM) return;
+
+	if (UInventoryViewModel* OldVM = BoundInventoryViewModel.Get())
+	{
+		OldVM->CategoryCapacityChanged.RemoveDynamic(this, &ThisClass::HandleCapacityChanged);
+		OldVM->OnInventoryItemChanged.RemoveDynamic(this, &ThisClass::HandleInventoryItemChanged);
+	}
+	BoundInventoryViewModel = nullptr;
+
+	if (!IsValid(VM) || !VM->IsReady()) return;
+
+	VM->CategoryCapacityChanged.AddUniqueDynamic(this, &ThisClass::HandleCapacityChanged);
+	VM->OnInventoryItemChanged.AddUniqueDynamic(this, &ThisClass::HandleInventoryItemChanged);
+	BoundInventoryViewModel = VM;
+
+	RefreshCurrentTab();
 }
 
 void UWidgetBackpackScreen::NativeOnInitialized()
@@ -37,15 +63,6 @@ void UWidgetBackpackScreen::NativeOnInitialized()
 	Super::NativeOnInitialized();
 	
 	TabList_BagCategory->OnTabSelected.AddUniqueDynamic(this, &ThisClass::OnTabSelected);
-}
-
-TArray<TPair<FName, FText>> UWidgetBackpackScreen::GetAllCategoryItems()
-{
-	if (const UInventoryViewModel* VM = GetInventoryViewModel())
-	{
-		return VM->GetAllInventoryCategories();
-	}
-	return {};
 }
 
 void UWidgetBackpackScreen::OnTabSelected(const FName TabID)
@@ -58,7 +75,7 @@ void UWidgetBackpackScreen::RefreshCurrentTab()
 {
 	if (CurrentTabID == NAME_None)return;
 
-	if (const UInventoryViewModel* VM = GetInventoryViewModel())
+	if (const UInventoryViewModel* VM = BoundInventoryViewModel.Get())
 	{
 		const TArray<UInventorySlotData*>& RawSlots = VM->GetDisplaySlotsByCategory(CurrentTabID);
 		TileView_Backpack->SetListItems(RawSlots);

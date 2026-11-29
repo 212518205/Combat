@@ -1,10 +1,6 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "UI/DataObjects/OptionsDataRegistry.h"
 #include "InputCoreTypes.h"
 #include "EnhancedInputSubsystems.h"
-#include "DebugHelper.h"
 #include "GameSettings/GameSettingsSaveHelper.h"
 #include "GameSettings/KitsuneGameUserSettings.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
@@ -34,6 +30,12 @@ TArray<UListDataObjectBase*> UOptionsDataRegistry::GetAllListDataByTabID(const F
 			return Element->GetDataID() == InTabID;
 		}
 	);
+	
+	if (!FoundCollectionPtr)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("UOptionsDataRegistry::GetAllListDataByTabID传入的InTabID未找到"));
+		return OutListDataset;
+	}
 
 	for (const UListDataObjectCollection* FoundCollection = *FoundCollectionPtr; UListDataObjectBase* ChildListData:FoundCollection->GetChildListData())
 	{
@@ -124,7 +126,7 @@ void UOptionsDataRegistry::InitAudioTab()
 {
 	UListDataObjectCollection* AudioTabCollection = NewObject<UListDataObjectCollection>();
 	AudioTabCollection->SetDataID(FName("AudioTabCollection"));
-	AudioTabCollection->SetDataDisplayName(FText::FromString(TEXT("画面")));
+	AudioTabCollection->SetDataDisplayName(FText::FromString(TEXT("音频")));
 	RegisteredOptionsTabCollections.Add(AudioTabCollection);
 }
 
@@ -132,7 +134,7 @@ void UOptionsDataRegistry::InitVideoTab()
 {
 	UListDataObjectCollection* VideoTabCollection = NewObject<UListDataObjectCollection>();
 	VideoTabCollection->SetDataID(FName("VideoTabCollection"));
-	VideoTabCollection->SetDataDisplayName(FText::FromString(TEXT("音频")));
+	VideoTabCollection->SetDataDisplayName(FText::FromString(TEXT("画面")));
 	RegisteredOptionsTabCollections.Add(VideoTabCollection);
 }
 
@@ -198,7 +200,7 @@ void UOptionsDataRegistry::FindChildListDataRecursively(UListDataObjectBase* InP
 		}
 		if (ChildListData->HasChildListData())
 		{
-			FindChildListDataRecursively(InParentData, OutFoundChildListData);
+			FindChildListDataRecursively(ChildListData, OutFoundChildListData);
 		}
 	}
 }

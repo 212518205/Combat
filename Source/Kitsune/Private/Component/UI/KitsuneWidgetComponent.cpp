@@ -10,12 +10,9 @@ void UKitsuneWidgetComponent::InitWidget()
 {
 	Super::InitWidget();
 	
-	AActor* Owner = GetOwner();
-	if (const APawn* OwnerPawn = Cast<APawn>(Owner))
+	if (UCharacterWidgetBase* CharacterWidget = Cast<UCharacterWidgetBase>(GetUserWidgetObject()))
 	{
-		if (UCharacterWidgetBase* StatusWidget = Cast<UCharacterWidgetBase>(GetUserWidgetObject()))
-		{
-			StatusWidget->OnBindAndInitialized(const_cast<APawn*>(OwnerPawn));
-		}
+		CharacterWidget->OnInitializeContext(GetOwner());
 	}
+	
 }

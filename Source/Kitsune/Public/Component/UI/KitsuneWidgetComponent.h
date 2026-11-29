@@ -15,5 +15,4 @@ class KITSUNE_API UKitsuneWidgetComponent : public UWidgetComponent
 public:
 	virtual void InitWidget() override;
 
-
 };

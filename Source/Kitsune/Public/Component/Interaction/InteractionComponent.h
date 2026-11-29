@@ -2,12 +2,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "CommonTypes/EnumTypes.h"
 #include "Component/KitsuneExtensionComponent.h"
-// [VMREFACTOR] EItemInstanceAction 随 UInteractionViewModel 一起迁走，这里只为 RPC 参数声明需要
-#include "UI/ViewModel/InteractionViewModel.h"
 #include "InteractionComponent.generated.h"
 
 class UInventoryItemInstance;
+
+/**
+ *
+ */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnItemOverlapChangedDelegate, UInventoryItemInstance* /*ItemInstance*/, EItemInstanceAction /*Action*/);
 
 /**
  * 
@@ -19,7 +23,7 @@ class KITSUNE_API UInteractionComponent : public UKitsuneExtensionComponent
 
 public:
 	UInteractionComponent();
-	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UFUNCTION(Server, Reliable)
 	void AddInteractableItem(UInventoryItemInstance* ItemInstance);
@@ -28,12 +32,16 @@ public:
 	void RemoveInteractableItem(UInventoryItemInstance* ItemInstance);
 	
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
-	
-	void EnsureInteractionViewModel();
+
+	FOnItemOverlapChangedDelegate OnItemOverlapChanged;
+
+	const TArray<TObjectPtr<UInventoryItemInstance>>& GetOverlappedItemInstances() const { return OverlappedItemInstances; }
 
 protected:
 
 	UFUNCTION(Client, Reliable)
 	void ItemOverlapChange(UInventoryItemInstance* ItemInstance, EItemInstanceAction InstanceAction);
 
+	UPROPERTY()
+	TArray<TObjectPtr<UInventoryItemInstance>> OverlappedItemInstances;
 };

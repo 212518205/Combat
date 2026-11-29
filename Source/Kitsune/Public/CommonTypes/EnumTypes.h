@@ -87,3 +87,10 @@ enum class EKitsuneTeamID: uint8
 	Neutral =2 UMETA(DisplayName = "中立"),
 	Invalid = 255 UMETA(Hidden),
 };
+
+UENUM()
+enum class EItemInstanceAction : uint8
+{
+	EAddInstance = 1,
+	ERemoveInstance = 2,
+};

@@ -21,11 +21,15 @@ public:
 
 protected:
 	UFUNCTION(Server, Reliable, BlueprintCallable)
-	void TravelToLevel(const FString& LevelName, TSubclassOf<AGameModeBase> GameModeClass, const bool bSeamless);
+	void TravelToLevel(const FString& LevelName,
+					   TSubclassOf<AGameModeBase> GameModeClass,
+					   const bool bSeamless,
+					   const bool bListen); 
 	
 	virtual void OnControlledPawnChanged();
 	virtual UKitsuneInputConfig* GetInputConfig() { return nullptr; }
 	virtual bool ShouldApplyInputForPawn(const APawn* InPawn);
+	
 	/***   ...APlayerController Interface Begin...   ***/
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -33,12 +37,5 @@ protected:
 	virtual void OnUnPossess() override;
 	/***   ...APlayerController Interface End...     ***/
 	
-	/***  SaveGame   `BC@` ***/
-	UFUNCTION(Server, Reliable)
-	void Server_ReportLocalCredential(const FString& InCredential);
-	void OnCredentialReported(const FString& InCredential) const;
-	
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
-	FKitsuneInitialWidgetConfig WidgetConfig;
 
 };

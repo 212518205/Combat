@@ -1,13 +1,8 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Component/Interaction/InteractionComponent.h"
 
-#include "FunctionLibrary/KitsuneFunctionLibrary.h"
 #include "GameFramework/Pawn.h"
 #include "Inventory/InventoryComponent.h"
-#include "Net/UnrealNetwork.h"
-#include "UI/ViewModel/ViewModelWorldSubsystem.h"
+#include "Inventory/InventoryItemInstance.h"
 
 void UInteractionComponent::AddInteractableItem_Implementation(UInventoryItemInstance* ItemInstance)
 {
@@ -30,21 +25,12 @@ UInteractionComponent::UInteractionComponent()
 	SetIsReplicatedByDefault(true);
 }
 
-void UInteractionComponent::BeginPlay()
+void UInteractionComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	Super::BeginPlay();
+	OnItemOverlapChanged.Clear();
+	OverlappedItemInstances.Reset();
 
-	EnsureInteractionViewModel();
-}
-
-void UInteractionComponent::EnsureInteractionViewModel()
-{
-	if (const APawn* Pawn = Cast<APawn>(GetOwner()); !Pawn || !Pawn->IsLocallyControlled()) return;
-
-	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
-	{
-		VMReg->GetOrCreate<UInteractionViewModel>(GetOwner())->BindInteractionComponent(this);
-	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void UInteractionComponent::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
@@ -55,22 +41,18 @@ void UInteractionComponent::GetLifetimeReplicatedProps(TArray<class FLifetimePro
 
 void UInteractionComponent::ItemOverlapChange_Implementation(UInventoryItemInstance* ItemInstance, const EItemInstanceAction InstanceAction)
 {
-	// [VMREFACTOR] 数据源主动推送到 VM，组件不再自己缓存 VM
-	UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this);
-	UInteractionViewModel* VM = VMReg ? VMReg->Find<UInteractionViewModel>(GetOwner()) : nullptr;
-
-	if (!VM)
-	{
-		// 非本机 Pawn 不会建这个 VM，属预期分支
-		return;
-	}
+	if (!IsValid(ItemInstance)) return;
 
 	if (InstanceAction == EItemInstanceAction::EAddInstance)
 	{
-		VM->AddInteractableItemInstance(ItemInstance);
+		if (OverlappedItemInstances.Contains(ItemInstance)) return;
+
+		OverlappedItemInstances.Add(ItemInstance);
 	}
 	else
 	{
-		VM->RemoveInteractableItemInstance(ItemInstance);
+		if (OverlappedItemInstances.Remove(ItemInstance) == 0) return;
 	}
+
+	OnItemOverlapChanged.Broadcast(ItemInstance, InstanceAction);
 }

@@ -59,9 +59,14 @@ UCommonActivatableWidget* UWidgetPrimaryLayout::GetTopWidget() const
 	};
 	UCommonActivatableWidget* TopWidget = nullptr;
 	
-	for (FGameplayTag& StackTag	: StackTags)
+	for (const FGameplayTag& StackTag : StackTags)
 	{
-		if (UCommonActivatableWidget* DisplayWidget = GameplayTagToStackMap.FindRef(StackTag)->GetActiveWidget(); DisplayWidget && DisplayWidget->IsActivated())
+		// [KS-CRASH-FIX] FrontEnd 只注册了 FrontendStack / ModalStack，HudStack 和 GameMenu 不存在。
+		// 原写法 FindRef(StackTag)->GetActiveWidget() 会直接对 nullptr 解引用。
+		const UKitsuneActivatableWidgetStack* Stack = GameplayTagToStackMap.FindRef(StackTag);
+		if (!Stack) continue;
+
+		if (UCommonActivatableWidget* DisplayWidget = Stack->GetActiveWidget(); DisplayWidget && DisplayWidget->IsActivated())
 		{
 			TopWidget = DisplayWidget;
 		}
@@ -72,6 +77,10 @@ UCommonActivatableWidget* UWidgetPrimaryLayout::GetTopWidget() const
 
 void UWidgetPrimaryLayout::UpdateInteractState() const
 {
+	// [KS-CRASH-FIX] 没有 Pawn（FrontEnd、未 Possess、观战）时，"能否拾取"这件事没有意义，
+	// 直接跳过，避免下游去取 ASC 时拿到 nullptr
+	if (!GetOwningPlayerPawn()) return;
+
 	if (const UCommonActivatableWidget* TopWidget = GetTopWidget(); TopWidget && TopWidget->IsA(UWidgetMainHudScreen::StaticClass()))
 	{
 		UKitsuneFunctionLibrary::AddGameplayTagToActorIfNone(GetOwningPlayerPawn(), KitsuneGameplayTags::Player_Status_Pickupable);

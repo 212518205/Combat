@@ -1,23 +1,41 @@
 #include "UI/Widget/Game/WidgetMainHudScreen.h"
 
-#include "UIManagerSubsystem.h"
 #include "Inventory/InventoryItemInstance.h"
-#include "UI/ViewModel/ASCViewModel.h"
+#include "UI/ViewModel/CombatViewModel.h"
 #include "UI/ViewModel/InteractionViewModel.h"
 #include "UI/ViewModel/ViewModelBase.h"
+#include "UI/ViewModel/ASCViewModel.h"
 #include "UI/ViewModel/ViewModelWorldSubsystem.h"
 #include "UI/Widget/Components/KitsuneCommonListView.h"
 #include "UI/Widget/Components/MainHud/WidgetAbilityList.h"
 
-UInteractionViewModel* UWidgetMainHudScreen::GetInteractionViewModel() const
+void UWidgetMainHudScreen::BindViewModelToOwner()
 {
-	const UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this);
-	return VMReg ? VMReg->Find<UInteractionViewModel>(GetOwningPlayerPawn()) : nullptr;
+	APawn* Pawn = GetOwningPlayerPawn();
+	if (!IsValid(Pawn)) return;
+
+	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
+	{
+		VMReg->Get<UInteractionViewModel>(Pawn, this,
+			[this](UInteractionViewModel* VM)
+			{
+				BindInteractionViewModel(VM);
+			});
+		VMReg->Get<UASCViewModel>(Pawn, this, 
+			[this](UASCViewModel* VM)
+			{
+				BP_BindASCViewModel(VM);
+			});
+		VMReg->Get<UCombatViewModel>(Pawn, this, 
+			[this](UCombatViewModel* VM)
+			{
+				BP_BindUCombatViewModel(VM);
+			});
+	}
 }
 
-void UWidgetMainHudScreen::TryBindViewModels()
+void UWidgetMainHudScreen::BindInteractionViewModel(UInteractionViewModel* InteractVM)
 {
-	UInteractionViewModel* InteractVM = GetInteractionViewModel();
 	if (BoundInteractionViewModel.Get() == InteractVM) return;
 
 	if (UInteractionViewModel* OldVM = BoundInteractionViewModel.Get())
@@ -26,31 +44,10 @@ void UWidgetMainHudScreen::TryBindViewModels()
 	}
 	BoundInteractionViewModel = nullptr;
 
-	if (!InteractVM || !InteractVM->IsViewModelReady()) return;
+	if (!IsValid(InteractVM) || !InteractVM->IsReady()) return;
 
 	InteractVM->OnInteractableItemChange.AddUniqueDynamic(this, &ThisClass::OnInteractableItemChange);
 	BoundInteractionViewModel = InteractVM;
-}
-
-void UWidgetMainHudScreen::HandleViewModelReady(AActor* Owner, UViewModelBase* VM)
-{
-	if (Owner != GetOwningPlayerPawn() || !VM) return;
-
-	TryBindViewModels();
-}
-
-void UWidgetMainHudScreen::InitializeMainHudScreen()
-{
-	CachedUIManager = UUIManagerSubsystem::GetUIManager(GetOwningPlayer());
-
-	TryBindViewModels();
-
-	if (const UASCViewModel* ASCVM = GetViewModel<UASCViewModel>())
-	{
-		ASCVM->OnHealthPercentChanged.Broadcast();
-		ASCVM->OnStaminaPercentChanged.Broadcast();
-		ASCVM->OnVigorPercentChanged.Broadcast();
-	}
 }
 
 void UWidgetMainHudScreen::OnInteractableItemChange_Implementation(UInventoryItemInstance* ItemInstance,
@@ -60,7 +57,7 @@ void UWidgetMainHudScreen::OnInteractableItemChange_Implementation(UInventoryIte
 
 	check(CommonListView_Prompt);
 
-	const UInteractionViewModel* InteractVM = BoundInteractionViewModel ? BoundInteractionViewModel.Get() : GetInteractionViewModel();
+	const UInteractionViewModel* InteractVM = BoundInteractionViewModel.Get();
 	const bool bOverlapped = InteractVM && InteractVM->GetOverlappedItemInstances().Contains(ItemInstance);
 
 	switch (InstanceAction)
@@ -104,34 +101,11 @@ void UWidgetMainHudScreen::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 
-	TryBindViewModels();
-
-	if (!GetViewModel<UASCViewModel>())
-	{
-		if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
-		{
-			VMReg->OnViewModelReady.AddUObject(this, &ThisClass::HandleViewModelReady);
-		}
-	}
-}
-
-void UWidgetMainHudScreen::NativeOnDeactivated()
-{
-	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
-	{
-		VMReg->OnViewModelReady.RemoveAll(this);
-	}
-
-	Super::NativeOnDeactivated();
+	BindViewModelToOwner();
 }
 
 void UWidgetMainHudScreen::NativeDestruct()
 {
-	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
-	{
-		VMReg->OnViewModelReady.RemoveAll(this);
-	}
-
 	if (UInteractionViewModel* InteractVM = BoundInteractionViewModel.Get())
 	{
 		InteractVM->OnInteractableItemChange.RemoveAll(this);
@@ -152,11 +126,6 @@ FReply UWidgetMainHudScreen::NativeOnMouseWheel(const FGeometry& InGeometry, con
 	}
 	
 	return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
-}
-
-FReply UWidgetMainHudScreen::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
-{
-	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UWidgetMainHudScreen::ChangeSelectionByOffset(const int32 Offset) const

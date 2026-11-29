@@ -21,6 +21,7 @@ class UGameplayEffect;
 class UAbilitySystemComponent;
 class UAttributeSet;
 
+
 UCLASS()
 class KITSUNE_API ACharacterBase : public ACharacter, public IAbilitySystemInterface, public IPawnCombatInterface,
                                    public ILockableInterface, public IGenericTeamAgentInterface
@@ -61,8 +62,6 @@ protected:
 	
 	virtual void InitAbilityInfo();
 	
-	void OnWidgetComponentInitialized();
-
 	/*** TODO: 可以改为KitsuneAbilitySystemComponent类型... [2026年11月17日 23:32:59 来自`@BC@`] ***/
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Component")
 	TObjectPtr<UAbilitySystemComponent> AbilitySystemComp;

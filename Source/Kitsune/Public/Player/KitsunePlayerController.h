@@ -38,8 +38,6 @@ protected:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	UInventoryItemInstance* GetSelectedInteractableItemInstance() const;
 
-	/*** `@BC`   描述: 输入配置  `BC@` ***/
-
 	/*** `@BC`   描述: 技能相关输入数据，需要在蓝图指定   `BC@` ***/
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UKitsuneInputConfig> InputConfig;

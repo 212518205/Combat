@@ -1,6 +1,5 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "GameplayAbilitySpecHandle.h"
 #include "CommonTypes/EnumTypes.h"
 #include "GameplayTagContainer.h"
 #include "GenericTeamAgentInterface.h"
@@ -74,7 +73,7 @@ struct FInventoryCategoryConfig
 	UPROPERTY(EditDefaultsOnly)
 	int32 UnlockCost = 500;
 
-	// @BC: 固定显示的锁格数量（视觉提示）。与容量无关——永远显示 N 个
+	/***  固定显示的锁格数量（视觉提示）。与容量无关——永远显示 N 个   `BC@` ***/
 	UPROPERTY(EditDefaultsOnly)
 	int32 LockSlotCount = 10;
 
@@ -129,9 +128,6 @@ struct FSerializedItem
 };
 
 
-// [VMREFACTOR] FAbilityUIData 已迁移到 UI/Types/AbilityUIData.h
-// [VMREFACTOR] 原因：它是纯 UI 展示模型，且原结构里挂了 FGameplayAbilitySpecHandle（GAS 内部句柄）
-// [VMREFACTOR] 必须在此删除，否则与 UI/Types/AbilityUIData.h 里的同名 USTRUCT 冲突（UHT 报重复定义）
 
 USTRUCT(BlueprintType)
 struct FFactionRelation
@@ -153,18 +149,4 @@ struct FFactionPreset
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
 	TMap<uint8, FFactionRelation> Table;
-};
-
-USTRUCT(BlueprintType)
-struct FKitsuneInitialWidgetConfig
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (Categories = "UI.WidgetStack"))
-	FGameplayTag StackTag;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (Categories = "UI.Widget"))
-	FGameplayTag WidgetTag;
-
-	bool IsValid() const { return StackTag.IsValid() && WidgetTag.IsValid(); }
 };

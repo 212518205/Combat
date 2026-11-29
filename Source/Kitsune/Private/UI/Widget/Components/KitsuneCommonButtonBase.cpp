@@ -1,13 +1,10 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "UI/Widget/Components/KitsuneCommonButtonBase.h"
+﻿#include "UI/Widget/Components/KitsuneCommonButtonBase.h"
 #include "CommonLazyImage.h"
 #include "UIManagerSubsystem.h"
 
 void UKitsuneCommonButtonBase::SetButtonText(const FText InText) const
 {
-	if (CommonTextBlock_ButtonText && !InText.IsEmpty())
+	if (CommonTextBlock_ButtonText)
 	{
 		CommonTextBlock_ButtonText->SetText(InText);
 	}
@@ -25,7 +22,10 @@ void UKitsuneCommonButtonBase::NativePreConstruct()
 {
 	Super::NativePreConstruct();
 
-	SetButtonText(ButtonDisplayText);
+	if (!ButtonDisplayText.IsEmpty())
+	{
+		SetButtonText(ButtonDisplayText);
+	}
 }
 
 void UKitsuneCommonButtonBase::NativeOnCurrentTextStyleChanged()

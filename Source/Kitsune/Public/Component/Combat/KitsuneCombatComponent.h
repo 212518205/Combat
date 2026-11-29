@@ -20,10 +20,6 @@ class KITSUNE_API UKitsuneCombatComponent : public UKitsuneExtensionComponent
 public:
 	UKitsuneCombatComponent();
 
-	virtual void BeginPlay() override;
-
-	void EnsureCombatViewModel();
-
 	UFUNCTION(Server, Reliable,  BlueprintCallable, Category = "Weapon")
 	void RegisterCarriedWeapon(AWeaponBase* NewWeapon, const bool bRegisterAndEquip = false);
 

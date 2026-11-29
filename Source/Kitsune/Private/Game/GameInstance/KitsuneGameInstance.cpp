@@ -9,8 +9,6 @@
 FGameInstancePIEResult UKitsuneGameInstance::InitializeForPlayInEditor(int32 PIEInstanceIndex,
                                                                        const FGameInstancePIEParameters& Params)
 {
-	PIEOverrideCredential = FString::Printf(TEXT("PIE_Client_%d"), PIEInstanceIndex);
-	
 	return Super::InitializeForPlayInEditor(PIEInstanceIndex, Params);
 }
 

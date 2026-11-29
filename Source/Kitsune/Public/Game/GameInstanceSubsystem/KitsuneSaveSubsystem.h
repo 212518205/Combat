@@ -1,5 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -36,7 +34,6 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 	static UKitsuneSaveSubsystem* GetSaveSubsystem(const UObject* WorldContextObject);
-	static int64 ResolvePlayerCredential(const FString& InCredential);
 	
 	UFUNCTION(BlueprintCallable)
 	void RegisterForSaving(const int64 PlayerUID, const TScriptInterface<ISavableInterface>& Savable);
@@ -54,7 +51,6 @@ public:
 	
 	UFUNCTION(BlueprintPure)
 	UGlobalSaveGame* GetGlobalSaveGame() const { return CurrentSaveGame; }
-	FString GetOrCreateLocalCredential();
 	UKitsuneSaveGame* GetOrCreatePlayerSaveGame(const int64 PlayerUID);
 	
 private:
@@ -68,9 +64,6 @@ private:
 	
 	UPROPERTY()
 	TSet<int64> DirtyUIDs;
-	
-	UPROPERTY()
-	FString Credential;
 	
 	FTimerHandle SaveTimerHandle;
 	

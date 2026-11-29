@@ -10,8 +10,7 @@
 #include"Game/KitsunePlayerState.h"
 #include "Game/GameInstanceSubsystem/KitsuneSaveSubsystem.h"
 #include "AbilitySystem/KitsuneAbilitySystemComponent.h"
-#include "UI/ViewModel/ASCViewModel.h"
-#include "UI/ViewModel/ViewModelWorldSubsystem.h"
+#include "UI/ViewModel/ViewModelWorldSubsystem.h" 
 
 AKitsuneCharacter::AKitsuneCharacter()
 {
@@ -94,24 +93,6 @@ void AKitsuneCharacter::InitAbilityInfo()
 
 	AttributeSet = KitsunePlayerState->GetAttributeSet();
 
-	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
-	{
-		VMReg->GetOrCreate<UASCViewModel>(this)->BindAbilitySystemComponent(
-			Cast<UKitsuneAbilitySystemComponent>(AbilitySystemComp));
-	}
-
-	if (IsLocallyControlled())
-	{
-		if (InventoryComp) InventoryComp->EnsureInventoryViewModel();
-		if (InteractComponent) InteractComponent->EnsureInteractionViewModel();
-		if (CombatComponent) CombatComponent->EnsureCombatViewModel();
-	}
-
-	if (GetNetMode() != NM_DedicatedServer)
-	{
-		OnWidgetComponentInitialized();
-	}
-
 	if (HasAuthority())
 	{
 		if (InitialInfoData && GetAbilitySystemComponent())
@@ -121,6 +102,12 @@ void AKitsuneCharacter::InitAbilityInfo()
 		}
 		ActorTeamID = FGenericTeamId(static_cast<uint8>(EKitsuneTeamID::TeamA));
 	}
+
+	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
+	{
+		VMReg->NotifyHostDataSourceReady(this); 
+	}
+
 }
 
 void AKitsuneCharacter::OnDetectionBoxBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,

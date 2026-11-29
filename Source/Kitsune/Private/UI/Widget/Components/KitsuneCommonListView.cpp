@@ -1,17 +1,40 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "UI/Widget/Components/KitsuneCommonListView.h"
 
-#include "DebugHelper.h"
 #include "FunctionLibrary/KitsuneInventoryFunctionLibrary.h"
-#include "Inventory/InventoryItemDefinition.h"
 #include "Inventory/InventoryItemInstance.h"
 #include "Inventory/InventoryItemTrait.h"
 #include "Inventory/Trait/InventoryItemTrait_Interact.h"
 #include "UI/DataObjects/ListDataObjectCollection.h"
 #include "UI/Widget/Components/ListEntryMapping.h"
 #include "UI/Widget/Option/ListEntries/ListEntryBase.h"
+
+TSubclassOf<UListEntryBase> UKitsuneCommonListView::ResolveEntryClass(UObject* Item) const
+{
+	if (!Item || !ListEntryMapping) return {};
+
+	if (const UInventoryItemInstance* ItemInstance = Cast<UInventoryItemInstance>(Item))
+	{
+		const UInventoryItemTrait_Interact* TraitInteract =
+			UInventoryFunctionLibrary::FindItemDefinitionTrait<UInventoryItemTrait_Interact>(
+				ItemInstance->GetItemDef());
+
+		if (!TraitInteract)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Kitsune] %s 未配置交互 Trait，回退默认 Entry"),
+			       *ItemInstance->GetName());
+			return {};
+		}
+
+		return ListEntryMapping->FindEntryClassByItemTrait(TraitInteract);
+	}
+
+	if (const UListDataObjectBase* ListDataObject = Cast<UListDataObjectBase>(Item))
+	{
+		return ListEntryMapping->FindEntryClassByDataObject(ListDataObject);
+	}
+
+	return {};
+}
 
 UUserWidget& UKitsuneCommonListView::OnGenerateEntryWidgetInternal(UObject* Item,
                                                                    TSubclassOf<UUserWidget> DesiredEntryClass, const TSharedRef<STableViewBase>& OwnerTable)
@@ -21,26 +44,11 @@ UUserWidget& UKitsuneCommonListView::OnGenerateEntryWidgetInternal(UObject* Item
 		return Super::OnGenerateEntryWidgetInternal(Item, DesiredEntryClass, OwnerTable);
 	}
 
-	if (const UInventoryItemInstance* ItemInstance = Cast<UInventoryItemInstance>(Item))
+	if (const TSubclassOf<UListEntryBase> FoundEntryClass = ResolveEntryClass(Item))
 	{
-		const UInventoryItemTrait_Interact* TraitInteract = UInventoryFunctionLibrary::FindItemDefinitionTrait<UInventoryItemTrait_Interact>(ItemInstance->GetItemDef());
-		if (!TraitInteract)
-		{
-			Debug::Print(TEXT("无交互信息"));
-			return Super::OnGenerateEntryWidgetInternal(Item, DesiredEntryClass, OwnerTable);
-		}
-		if (const auto FoundEntryClass = ListEntryMapping->FindEntryClassByItemTrait(TraitInteract))
-		{
-			return GenerateTypedEntry<UListEntryBase>(FoundEntryClass, OwnerTable);
-		}
+		return GenerateTypedEntry<UListEntryBase>(FoundEntryClass, OwnerTable);
 	}
-	else
-	{
-		if (const auto FoundEntryClass = ListEntryMapping->FindEntryClassByDataObject(CastChecked<UListDataObjectBase>(Item)))
-		{
-			return GenerateTypedEntry<UListEntryBase>(FoundEntryClass, OwnerTable);
-		}
-	}
+
 	return Super::OnGenerateEntryWidgetInternal(Item, DesiredEntryClass, OwnerTable);
 }
 

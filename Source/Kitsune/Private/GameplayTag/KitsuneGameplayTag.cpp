@@ -16,6 +16,7 @@ namespace KitsuneGameplayTags
 
 	//Frontend widgets
 	UE_DEFINE_GAMEPLAY_TAG(UI_Widget_PressAnyKeyScreen, "UI.Widget.PressAnyKeyScreen");
+	UE_DEFINE_GAMEPLAY_TAG(UI_Widget_LoginScreen, "UI.Widget.LoginScreen");
 	UE_DEFINE_GAMEPLAY_TAG(UI_Widget_MainMenuScreen, "UI.Widget.MainMenuScreen");
 	UE_DEFINE_GAMEPLAY_TAG(UI_Widget_OptionsScreen, "UI.Widget.OptionsScreen");
 	UE_DEFINE_GAMEPLAY_TAG(UI_Widget_ConfirmScreen, "UI.Widget.ConfirmScreen");
@@ -39,6 +40,7 @@ namespace KitsuneGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(InputTag_WeaponAbility_ZKey, "InputTag.WeaponAbility.ZKey");
 	UE_DEFINE_GAMEPLAY_TAG(InputTag_WeaponAbility_QKey, "InputTag.WeaponAbility.QKey");
 	UE_DEFINE_GAMEPLAY_TAG(InputTag_WeaponAbility_EKey, "InputTag.WeaponAbility.EKey");
+	UE_DEFINE_GAMEPLAY_TAG(InputTag_WeaponAbility_DrawSword, "InputTag.WeaponAbility.DrawSword");
 	UE_DEFINE_GAMEPLAY_TAG(InputTag_WeaponAbility_TabKey, "InputTag.WeaponAbility.Tab");
 	UE_DEFINE_GAMEPLAY_TAG(InputTag_TabKey, "InputTag.Tab");
 	UE_DEFINE_GAMEPLAY_TAG(InputTag_Space, "InputTag.Space");

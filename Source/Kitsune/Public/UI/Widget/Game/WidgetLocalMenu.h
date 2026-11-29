@@ -6,7 +6,6 @@
 
 class UMenuEntryMapping;
 class UWrapBox;
-// [VMREFACTOR] UPlayerViewModel 已删除，等级从 UASCViewModel 读
 class UASCViewModel;
 class UMenuEntryData;
 class UKitsuneCommonTileView;
@@ -21,7 +20,6 @@ class KITSUNE_API UWidgetLocalMenu : public UWidgetActivatableBase
 protected:
 	virtual void NativeOnInitialized() override;
 
-	/*** `@BC`   描述: 返回true代表   `BC@` ***/
 	void LoadAllMenuTileData();
 	void RefreshMenu();
 

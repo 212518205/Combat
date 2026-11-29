@@ -1,33 +1,25 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Player/KitsunePlayerControllerBase.h"
 
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
 #include "Characters/KitsuneCharacter.h"
-#include "Game/KitsunePlayerState.h"
-#include "Game/GameInstanceSubsystem/KitsuneSaveSubsystem.h"
 #include "GameFramework/GameModeBase.h"
 #include "Input/KitsuneInputConfig.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 
-static FString BuildTravelURL(const FString& LevelName, const TSubclassOf<AGameModeBase> GameModeClass,
-                              const bool bSeamless)
+static FString BuildTravelURL(const FString& LevelName,
+							  const TSubclassOf<AGameModeBase> GameModeClass,
+							  const bool bSeamless,
+							  const bool bListen)
 {
 	TArray<FString> Options;
-	if (GameModeClass)
-	{
-		Options.Add(FString::Printf(TEXT("game=%s"), *GameModeClass->GetPathName()));
-	}
-	if (bSeamless)
-	{
-		Options.Add(TEXT("SeamlessTravel"));
-	}
+	if (GameModeClass) Options.Add(FString::Printf(TEXT("game=%s"), *GameModeClass->GetPathName()));
+	if (bSeamless)     Options.Add(TEXT("SeamlessTravel"));
+	if (bListen)       Options.Add(TEXT("listen"));    
 
 	return Options.IsEmpty()
-		       ? LevelName
-		       : FString::Printf(TEXT("%s?%s"), *LevelName, *FString::Join(Options, TEXT("?")));
+		? LevelName
+		: FString::Printf(TEXT("%s?%s"), *LevelName, *FString::Join(Options, TEXT("?")));
 }
 
 
@@ -39,15 +31,19 @@ void AKitsunePlayerControllerBase::OnRep_Pawn()
 }
 
 void AKitsunePlayerControllerBase::TravelToLevel_Implementation(const FString& LevelName,
-                                                                const TSubclassOf<AGameModeBase> GameModeClass,
-                                                                const bool bSeamless)
+	TSubclassOf<AGameModeBase> GameModeClass, const bool bSeamless, const bool bListen)
 {
 	UWorld* World = GetWorld();
 	if (!World || LevelName.IsEmpty())return;
-	const FString TravelURL = BuildTravelURL(LevelName, GameModeClass, bSeamless);
+	const FString TravelURL = BuildTravelURL(LevelName, GameModeClass, bSeamless, bListen);
 
-	World->ServerTravel(TravelURL, true);
+	// [KS-EDIT] bAbsolute 必须为 false，否则会丢掉当前 Host/Port，切图后 NetDriver 起不来
+	World->ServerTravel(TravelURL, false);
+
+	// [KS-EDIT] ServerTravel 默认把切换倒计时设为 ServerTravelPause（4 秒），压到 1 秒
+	World->NextSwitchCountdown = FMath::Min(World->NextSwitchCountdown, 1.0f);
 }
+
 
 void AKitsunePlayerControllerBase::OnControlledPawnChanged()
 {
@@ -91,20 +87,7 @@ bool AKitsunePlayerControllerBase::ShouldApplyInputForPawn(const APawn* InPawn)
 void AKitsunePlayerControllerBase::BeginPlay()
 {
 	Super::BeginPlay();
-
-	if (UKitsuneSaveSubsystem* SaveSubsystem = UKitsuneSaveSubsystem::GetSaveSubsystem(this); SaveSubsystem &&
-		IsLocalController())
-	{
-		const FString LocalCredential = SaveSubsystem->GetOrCreateLocalCredential();
-		if (HasAuthority())
-		{
-			OnCredentialReported(LocalCredential);
-		}
-		else
-		{
-			Server_ReportLocalCredential(LocalCredential);
-		}
-	}
+	
 }
 
 void AKitsunePlayerControllerBase::SetupInputComponent()
@@ -126,21 +109,3 @@ void AKitsunePlayerControllerBase::OnUnPossess()
 	OnControlledPawnChanged();
 }
 
-void AKitsunePlayerControllerBase::Server_ReportLocalCredential_Implementation(const FString& InCredential)
-{
-	OnCredentialReported(InCredential);
-}
-
-void AKitsunePlayerControllerBase::OnCredentialReported(const FString& InCredential) const
-{
-	AKitsunePlayerState* KitsunePlayerState = GetPlayerState<AKitsunePlayerState>();
-	if (!KitsunePlayerState)return;
-	if (const int64 PlayerUID = UKitsuneSaveSubsystem::ResolvePlayerCredential(InCredential); PlayerUID >= 0)
-	{
-		KitsunePlayerState->SetPlayerUID(PlayerUID);
-		if (const AKitsuneCharacter* KitsuneCharacter = Cast<AKitsuneCharacter>(GetPawn()))
-		{
-			KitsuneCharacter->BindAndLoadSave();
-		}
-	}
-}

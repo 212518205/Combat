@@ -48,11 +48,7 @@ void UWidgetLocalMenu::RefreshMenu()
     WrapBox_Menu->ClearChildren();
 
     const UASCViewModel* ASCVM = GetViewModel<UASCViewModel>();
-    if (!ASCVM)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("[VMREFACTOR] WidgetLocalMenu: ASCViewModel 未就绪，等级按 0 处理"));
-    }
-    const int32 PlayerLevel = ASCVM ? ASCVM->GetLocalPlayerLevel() : 0;
+    const int32 PlayerLevel = (ASCVM && ASCVM->IsReady()) ? ASCVM->GetLocalPlayerLevel() : 0;
 
     for (UMenuEntryData* EntryData : CachedMenuTileData)
     {

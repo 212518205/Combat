@@ -1,9 +1,7 @@
-// [VMREFACTOR] 新增文件：背包镜像（逻辑整体从 PlayerViewModel 搬过来）
 #include "UI/ViewModel/InventoryViewModel.h"
 
 #include "FunctionLibrary/KitsuneInventoryFunctionLibrary.h"
 #include "FunctionLibrary/KitsuneWidgetFunctionLibrary.h"
-#include "GameplayTag/KitsuneGameplayTag.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryItemDefinition.h"
 #include "Inventory/InventoryItemInstance.h"
@@ -11,72 +9,18 @@
 #include "Inventory/Trait/InventoryItemTrait_Stack.h"
 #include "UI/DataObjects/Inventory/InventorySlotData.h"
 
-namespace
+
+bool UInventoryViewModel::CanCreateFor(const FViewModelHostInfo& HostInfo) const
 {
-	const TMap<FName, FInventoryCategoryConfig>& GetInventoryCategoryInfoMap()
-	{
-		static const TMap<FName, FInventoryCategoryConfig> Map =
-			UKitsuneWidgetFunctionLibrary::GetCategoryNameByModuleTag(
-				KitsuneGameplayTags::UI_CategoryDisplay_Inventory_Item).CategoryInfo;
-		return Map;
-	}
+	return HostInfo.bLocallyControlled;
 }
 
-void UInventoryViewModel::Deinitialize()
+UObject* UInventoryViewModel::ResolveSource() const
 {
-	// [VMREFACTOR] IsValid：待销毁对象的 Get() 仍非空，解绑会踩到已释放的委托
-	if (UInventoryComponent* ISC = CachedISC.Get(); IsValid(ISC))
-	{
-		ISC->CapacityChanged.RemoveAll(this);
-		ISC->ItemChanged.RemoveAll(this);
-	}
+	const AActor* Owner = GetOwnerActor();
+	if (!IsValid(Owner)) return nullptr;
 
-	CachedISC.Reset();
-
-	Super::Deinitialize();
-}
-
-void UInventoryViewModel::BindInventoryComponent(UInventoryComponent* ISC)
-{
-	if (!ISC)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[VMREFACTOR] UInventoryViewModel: 背包组件未就绪，等待下一次 Bind"));
-		return;
-	}
-
-	Deinitialize();
-
-	ISC->CapacityChanged.AddUniqueDynamic(this, &ThisClass::HandleCategoryCapacityChanged);
-	ISC->ItemChanged.AddUniqueDynamic(this, &ThisClass::HandleInventoryItemChanged);
-	CachedISC = ISC;
-
-	RebuildInventoryMirror(ISC);
-
-	// [VMREFACTOR] 先填数据再 MarkReady：Ready 广播到达时 Widget 直接能读到有效值
-	MarkReady();
-}
-
-void UInventoryViewModel::RebuildInventoryMirror(const UInventoryComponent* ISC)
-{
-	if (!ISC) return;
-
-	ItemsByCategory.Reset();
-	for (UInventoryItemInstance* Instance : ISC->GetAllItemInstances())
-	{
-		if (!Instance || !Instance->GetItemDef()) continue;
-
-		if (const UInventoryItemTrait_Display* TraitDisplay =
-			UInventoryFunctionLibrary::FindItemDefinitionTrait<UInventoryItemTrait_Display>(Instance->GetItemDef()))
-		{
-			ItemsByCategory.FindOrAdd(TraitDisplay->CategoryID).Items.Add(Instance);
-		}
-	}
-
-	CapacityByCategory.Reset();
-	for (const auto& [CategoryID, Info] : GetInventoryCategoryInfoMap())
-	{
-		CapacityByCategory.Add(CategoryID, ISC->GetCapacityByCategoryID(CategoryID));
-	}
+	return Owner->FindComponentByClass<UInventoryComponent>();
 }
 
 void UInventoryViewModel::HandleCategoryCapacityChanged(const FName CategoryID, const int32 CategoryCapacity)
@@ -88,18 +32,15 @@ void UInventoryViewModel::HandleCategoryCapacityChanged(const FName CategoryID, 
 void UInventoryViewModel::HandleInventoryItemChanged(UInventoryItemInstance* ItemInstance,
                                                      const EInventoryItemChangeType ChangeType)
 {
-	// [VMREFACTOR] 原实现做增量维护；这里统一全量重建，避免"分类变更 / 堆叠变更"漏刷
-	if (const UInventoryComponent* ISC = CachedISC.Get())
-	{
-		RebuildInventoryMirror(ISC);
-	}
+	Refresh();
 
 	OnInventoryItemChanged.Broadcast(ItemInstance, ChangeType);
 }
 
-TArray<TPair<FName, FText>> UInventoryViewModel::GetAllInventoryCategories() const
+TArray<TPair<FName, FText>> UInventoryViewModel::GetAllInventoryCategories()
 {
-	const TMap<FName, FInventoryCategoryConfig>& InfoMap = GetInventoryCategoryInfoMap();
+	const TMap<FName, FInventoryCategoryConfig>& InfoMap =
+		UKitsuneWidgetFunctionLibrary::GetInventoryCategoryInfoMap();
 
 	TArray<TPair<FName, FText>> Result;
 	Result.Reserve(InfoMap.Num());
@@ -120,7 +61,8 @@ TArray<TPair<FName, FText>> UInventoryViewModel::GetAllInventoryCategories() con
 
 TArray<UInventorySlotData*> UInventoryViewModel::GetDisplaySlotsByCategory(const FName CategoryID) const
 {
-	const TMap<FName, FInventoryCategoryConfig>& InfoMap = GetInventoryCategoryInfoMap();
+	const TMap<FName, FInventoryCategoryConfig>& InfoMap =
+		UKitsuneWidgetFunctionLibrary::GetInventoryCategoryInfoMap();
 	const FInventoryCategoryConfig* Info = InfoMap.Find(CategoryID);
 	if (!Info)
 	{
@@ -189,7 +131,47 @@ TArray<UInventorySlotData*> UInventoryViewModel::GetDisplaySlotsByCategory(const
 	return Slots;
 }
 
-int32 UInventoryViewModel::GetCategoryCapacity(const FName CategoryID) const
+void UInventoryViewModel::OnBind(UObject* Source) 
 {
-	return CapacityByCategory.FindRef(CategoryID);
+	UInventoryComponent* ISC = Cast<UInventoryComponent>(Source);
+	if (!ISC) return;
+	
+	ISC->CapacityChanged.AddUniqueDynamic(this, &ThisClass::HandleCategoryCapacityChanged);
+	ISC->ItemChanged.AddUniqueDynamic(this, &ThisClass::HandleInventoryItemChanged);
+}
+
+void UInventoryViewModel::OnSync(UObject* Source) 
+{
+	UInventoryComponent* ISC = Cast<UInventoryComponent>(Source);
+	if (!ISC) return;
+
+	CachedISC = ISC;
+	ItemsByCategory.Reset();
+	for (UInventoryItemInstance* Instance : ISC->GetAllItemInstances())
+	{
+		if (!Instance || !Instance->GetItemDef()) continue;
+
+		if (const UInventoryItemTrait_Display* TraitDisplay =
+			UInventoryFunctionLibrary::FindItemDefinitionTrait<UInventoryItemTrait_Display>(Instance->GetItemDef()))
+		{
+			ItemsByCategory.FindOrAdd(TraitDisplay->CategoryID).Items.Add(Instance);
+		}
+	}
+
+	CapacityByCategory.Reset();
+	for (const auto& [CategoryID, Info] : UKitsuneWidgetFunctionLibrary::GetInventoryCategoryInfoMap())
+	{
+		CapacityByCategory.Add(CategoryID, ISC->GetCapacityByCategoryID(CategoryID));
+	}
+}
+
+void UInventoryViewModel::OnSourceLost() 
+{
+	if (UInventoryComponent* ISC = CachedISC.Get(); IsValid(ISC))
+	{
+		ISC->CapacityChanged.RemoveAll(this);
+		ISC->ItemChanged.RemoveAll(this);
+	}
+
+	CachedISC.Reset();
 }

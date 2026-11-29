@@ -9,7 +9,6 @@
 
 class UKitsuneCommonTileView;
 class UKitsuneTabListWidgetBase;
-// [VMREFACTOR] 背包全 C++ 消费，改为 UInventoryViewModel（蓝图零改动）
 class UInventoryViewModel;
 /**
  * 
@@ -21,12 +20,10 @@ class KITSUNE_API UWidgetBackpackScreen : public UWidgetActivatableBase
 	
 protected:
 	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
 	virtual void NativeOnInitialized() override;
-	
-	TArray<TPair<FName, FText>> GetAllCategoryItems();
 
-	/** [VMREFACTOR] 只 Find 不创建 */
-	UInventoryViewModel* GetInventoryViewModel();
+	void BindInventoryViewModel(UInventoryViewModel* VM);
 	
 	UPROPERTY(meta = (BindWidget))
 	UKitsuneTabListWidgetBase* TabList_BagCategory;
@@ -45,7 +42,9 @@ protected:
 	
 private:
 	void RefreshCurrentTab();
-	
+
+	TWeakObjectPtr<UInventoryViewModel> BoundInventoryViewModel;
+
 	FName CurrentTabID = NAME_None; 
 	
 };

@@ -104,61 +104,6 @@ void UKitsuneSaveSubsystem::MarkDirty(const int64 PlayerUID)
 	}
 }
 
-FString UKitsuneSaveSubsystem::GetOrCreateLocalCredential()
-{
-	if (const UKitsuneGameInstance* KitsuneGI = Cast<UKitsuneGameInstance>(GetGameInstance()))
-	{
-		if (!KitsuneGI->GetPIEOverrideCredential().IsEmpty())
-		{
-			return KitsuneGI->GetPIEOverrideCredential();
-		}
-	}
-	
-#if WITH_EDITOR
-	if (GIsEditor)
-	{
-		if (const UWorld* World = GetGameInstance()->GetWorld())
-		{
-			if (World->GetNetMode() == NM_Client)
-			{
-				return FGuid::NewGuid().ToString();
-			}
-		}
-	}
-#endif
-	
-	const FString Path = FPaths::ProjectSavedDir() / TEXT("LocalCredential.txt");
-	if (FString Existing; FFileHelper::LoadFileToString(Existing, *Path) && !Existing.IsEmpty())
-	{
-		return Existing;	
-	}
-	
-	FString NewCredential = FGuid::NewGuid().ToString();
-	FFileHelper::SaveStringToFile(NewCredential, *Path);
-	return NewCredential;
-	
-}
-
-int64 UKitsuneSaveSubsystem::ResolvePlayerCredential(const FString& InCredential)
-{
-	UGlobalSaveGame* GS = UGlobalSaveGame::LoadOrCreate();
-	if (!GS || InCredential.IsEmpty())return -1;
-	
-	auto& [NextPlayerUID, KnownPlayerUIDs, PlayerCredentialToUID] = GS->Data;
-	if (const int64* Found = PlayerCredentialToUID.Find(InCredential))
-	{
-		return *Found;
-	}
-
-	const int64 NewPlayerUID = ++NextPlayerUID;
-	KnownPlayerUIDs.Add(NewPlayerUID);
-	PlayerCredentialToUID.Add(InCredential, NewPlayerUID);
-	
-	GS->SaveToSlot();
-	
-	return NewPlayerUID;
-}
-
 UKitsuneSaveGame* UKitsuneSaveSubsystem::GetOrCreatePlayerSaveGame(const int64 PlayerUID)
 {
 	if (FSaveGameContext* Found = PlayerSaveGameContexts.Find(PlayerUID))

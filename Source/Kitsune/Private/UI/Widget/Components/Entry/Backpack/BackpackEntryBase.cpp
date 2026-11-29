@@ -1,6 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "UI/Widget/Components/Entry/Backpack/BackpackEntryBase.h"
 
 #include "CommonLazyImage.h"
@@ -9,7 +6,6 @@
 #include "CommonTypes/StructTypes.h"
 #include "FunctionLibrary/KitsuneInventoryFunctionLibrary.h"
 #include "FunctionLibrary/KitsuneWidgetFunctionLibrary.h"
-#include "GameplayTag/KitsuneGameplayTag.h"
 #include "Inventory/InventoryItemInstance.h"
 #include "Inventory/Trait/InventoryItemTrait_Display.h"
 
@@ -100,9 +96,8 @@ FText UBackpackEntryBase::GetUnlockMessage() const
 	if (!CachedSlotData)return FText::GetEmpty();
 
 	int32 SlotsPerUnlock = 1;
-	const TMap<FName, FInventoryCategoryConfig> CategoryInfo =
-		UKitsuneWidgetFunctionLibrary::GetCategoryNameByModuleTag(
-			KitsuneGameplayTags::UI_CategoryDisplay_Inventory_Item).CategoryInfo;
+	const TMap<FName, FInventoryCategoryConfig>& CategoryInfo =
+		UKitsuneWidgetFunctionLibrary::GetInventoryCategoryInfoMap();
 	if (const FInventoryCategoryConfig* Info = CategoryInfo.Find(CachedSlotData->CategoryID))
 	{
 		SlotsPerUnlock = Info->SlotsPerUnlock;

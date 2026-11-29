@@ -1,34 +1,73 @@
-// [VMREFACTOR] 新增文件：交互镜像
 #include "UI/ViewModel/InteractionViewModel.h"
 
 #include "Component/Interaction/InteractionComponent.h"
 #include "Inventory/InventoryItemInstance.h"
 
-void UInteractionViewModel::Deinitialize()
+bool UInteractionViewModel::CanCreateFor(const FViewModelHostInfo& HostInfo) const
 {
-	OverlappedItemInstances.Reset();
-	CachedComp.Reset();
-
-	Super::Deinitialize();
+	return HostInfo.bLocallyControlled;
 }
 
-void UInteractionViewModel::BindInteractionComponent(UInteractionComponent* Comp)
+UObject* UInteractionViewModel::ResolveSource() const
 {
-	if (!Comp)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[VMREFACTOR] UInteractionViewModel: 交互组件未就绪，等待下一次 Bind"));
-		return;
-	}
+	const AActor* Owner = GetOwnerActor();
+	if (!IsValid(Owner)) return nullptr;
 
-	Deinitialize();
+	return Owner->FindComponentByClass<UInteractionComponent>();
+}
+
+void UInteractionViewModel::OnBind(UObject* Source)
+{
+	UInteractionComponent* Comp = Cast<UInteractionComponent>(Source);
+	if (!IsValid(Comp)) return;
+
+	Comp->OnItemOverlapChanged.AddUObject(this, &UInteractionViewModel::HandleItemOverlapChanged);
+	CachedComp = Comp;
+}
+
+void UInteractionViewModel::OnSync(UObject* Source) 
+{
+	UInteractionComponent* Comp = Cast<UInteractionComponent>(Source);
+	if (!IsValid(Comp)) return;
+
 	CachedComp = Comp;
 
-	MarkReady();
+	OverlappedItemInstances.Reset();
+	for (const TObjectPtr<UInventoryItemInstance>& Entry : Comp->GetOverlappedItemInstances())
+	{
+		UInventoryItemInstance* ItemInstance = Entry.Get();
+		if (!IsValid(ItemInstance)) continue;
+
+		OverlappedItemInstances.AddUnique(ItemInstance);
+	}
+}
+
+void UInteractionViewModel::OnSourceLost() 
+{
+	if (UInteractionComponent* Comp = CachedComp.Get(); IsValid(Comp))
+	{
+		Comp->OnItemOverlapChanged.RemoveAll(this);
+	}
+
+	CachedComp.Reset();
+	OverlappedItemInstances.Reset();
+}
+
+void UInteractionViewModel::HandleItemOverlapChanged(UInventoryItemInstance* ItemInstance, const EItemInstanceAction InstanceAction)
+{
+	if (InstanceAction == EItemInstanceAction::EAddInstance)
+	{
+		AddInteractableItemInstance(ItemInstance);
+	}
+	else
+	{
+		RemoveInteractableItemInstance(ItemInstance);
+	}
 }
 
 void UInteractionViewModel::AddInteractableItemInstance(UInventoryItemInstance* ItemInstance)
 {
-	if (!ItemInstance || OverlappedItemInstances.Contains(ItemInstance)) return;
+	if (!IsValid(ItemInstance) || OverlappedItemInstances.Contains(ItemInstance)) return;
 
 	OverlappedItemInstances.Add(ItemInstance);
 	OnInteractableItemChange.Broadcast(ItemInstance, EItemInstanceAction::EAddInstance);
@@ -36,7 +75,7 @@ void UInteractionViewModel::AddInteractableItemInstance(UInventoryItemInstance* 
 
 void UInteractionViewModel::RemoveInteractableItemInstance(UInventoryItemInstance* ItemInstance)
 {
-	if (!ItemInstance || OverlappedItemInstances.Remove(ItemInstance) == 0) return;
+	if (!IsValid(ItemInstance) || OverlappedItemInstances.Remove(ItemInstance) == 0) return;
 
 	OnInteractableItemChange.Broadcast(ItemInstance, EItemInstanceAction::ERemoveInstance);
 }

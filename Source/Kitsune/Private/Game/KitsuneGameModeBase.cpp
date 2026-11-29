@@ -9,9 +9,18 @@ void AKitsuneGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	if (!HasAuthority() || !FactionPreset.IsValid())return;
+	// [KS-EDIT] 用 IsNull() 判断是否配置；IsValid() 是"已加载且有效"，资产未加载时会误判为未配置
+	if (!HasAuthority() || FactionPreset.IsNull()) return;
+
+	UDataAssetFactionMatrix* Matrix = FactionPreset.LoadSynchronous();
+	if (!Matrix)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[Kitsune] %s：阵营表加载失败 %s"), *GetName(), *FactionPreset.ToString());
+		return;
+	}
+
 	if (AKitsuneGameStateBase* KitsuneGameState = GetGameState<AKitsuneGameStateBase>())
 	{
-		KitsuneGameState->SetFactionPreset(FactionPreset.LoadSynchronous());
+		KitsuneGameState->SetFactionPreset(Matrix);
 	}
 }

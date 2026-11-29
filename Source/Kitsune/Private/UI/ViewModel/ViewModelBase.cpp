@@ -1,24 +1,65 @@
 #include "UI/ViewModel/ViewModelBase.h"
 
-#include "UI/ViewModel/ViewModelWorldSubsystem.h"
-
 void UViewModelBase::InitializeContext(AActor* InOwner)
 {
+	if (!IsValid(InOwner))
+	{
+		CachedOwner.Reset();
+		State = EViewModelState::Denied;
+		return;
+	}
+
 	CachedOwner = InOwner;
-	bReady = false;
+
+	if (!CanCreateFor(FViewModelHostInfo::Build(InOwner)))
+	{
+		State = EViewModelState::Denied;
+		return;
+	}
+
+	State = EViewModelState::Created;
+}
+
+void UViewModelBase::Refresh() 
+{
+	if (State != EViewModelState::Ready) return;
+
+	if (UObject* Source = ResolveSource())
+	{
+		OnSync(Source);
+	}
 }
 
 void UViewModelBase::Deinitialize()
 {
-	bReady = false;
+	if (State == EViewModelState::Destroyed) return;
+
+	OnSourceLost(); 
+
+	CachedOwner.Reset();
+	State = EViewModelState::Destroyed;
 }
 
-void UViewModelBase::MarkReady()
+bool UViewModelBase::CanCreateFor(const FViewModelHostInfo& HostInfo) const
 {
-	bReady = true;
+	UE_LOG(LogTemp, Error, TEXT("VM[%s] 未实现 CanCreateFor，默认拒绝创建"), *GetName());
+	return false;
+}
 
-	if (UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this))
+void UViewModelBase::TryBindSource() 
+{
+	if (State != EViewModelState::Created) return;
+
+	UObject* Source = ResolveSource();
+	if (!Source)
 	{
-		VMReg->NotifyViewModelReady(this);
+		UE_LOG(LogTemp, Verbose, TEXT("VM %s 数据源未就绪，等待子系统驱动"), *GetName());
+		return;
 	}
+
+	State = EViewModelState::Binding;
+	OnBind(Source);
+	OnSync(Source);
+
+	State = EViewModelState::Ready;
 }

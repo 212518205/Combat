@@ -9,11 +9,9 @@
 #include "GameplayTag/KitsuneGameplayTag.h"
 #include "Input/CommonUIActionRouterBase.h"
 #include "Input/KitsuneInputComponent.h"
-#include "Inventory/InventoryComponent.h"
 #include "UI/Widget/WidgetPrimaryLayout.h"
-// [VMREFACTOR] 不再 Cast 具体 Widget 取数据，改为读 ViewModel
-#include "UI/ViewModel/InteractionViewModel.h"
-#include "UI/ViewModel/ViewModelWorldSubsystem.h"
+#include "Component/Interaction/InteractionComponent.h"
+#include "Inventory/InventoryItemInstance.h"
 
 
 void AKitsunePlayerController::BeginPlay()
@@ -62,14 +60,14 @@ UCommonActivatableWidget* AKitsunePlayerController::GetCurrentTopWidget() const
 
 UInventoryItemInstance* AKitsunePlayerController::GetSelectedInteractableItemInstance() const
 {
-	// [VMREFACTOR] 原来 Cast<UWidgetMainHudScreen> 取数据，属于 View 反向泄漏到 Controller；
-	// [VMREFACTOR] 现在直接读交互 VM（选中项仍是"最后一个进入重叠列表的可交互物"）
-	UViewModelWorldSubsystem* VMReg = UViewModelWorldSubsystem::Get(this);
-	UInteractionViewModel* VM = VMReg ? VMReg->Find<UInteractionViewModel>(GetPawn()) : nullptr;
+	const APawn* OwningPawn = GetPawn();
+	const UInteractionComponent* InteractionComp = OwningPawn ? OwningPawn->FindComponentByClass<UInteractionComponent>() : nullptr;
+	if (!IsValid(InteractionComp)) return nullptr;
 
-	if (!VM || VM->GetOverlappedItemInstances().IsEmpty()) return nullptr;
+	const TArray<TObjectPtr<UInventoryItemInstance>>& OverlappedItems = InteractionComp->GetOverlappedItemInstances();
+	if (OverlappedItems.IsEmpty()) return nullptr;
 
-	return VM->GetOverlappedItemInstances().Last();
+	return OverlappedItems.Last();
 }
 
 // ReSharper disable once CppMemberFunctionMayBeConst

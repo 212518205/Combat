@@ -1,6 +1,9 @@
 #include "AbilitySystem/KitsuneAbilitySystemComponent.h"
 #include "AbilitySystem/Abilities/KitsuneGameplayAbility.h"
 
+#include "Engine/World.h"
+#include "TimerManager.h"
+
 
 void UKitsuneAbilitySystemComponent::OnAbilityInputPressed(const FGameplayTag& InputTag)
 {
@@ -62,25 +65,58 @@ void UKitsuneAbilitySystemComponent::OnGiveAbility(FGameplayAbilitySpec& Ability
 {
 	Super::OnGiveAbility(AbilitySpec);
 
-	if (const UKitsuneGameplayAbility* Ability = Cast<UKitsuneGameplayAbility>(AbilitySpec.Ability))
-	{
-		if (Ability->AbilityTypeTag != KitsuneGameplayTags::Ability_Type_Hidden)
-		{
-			OnAbilityNumChanged.Broadcast(AbilitySpec, EAbilityChangeType::AddAbility);
-		}
-	}
+	const UKitsuneGameplayAbility* Ability = Cast<UKitsuneGameplayAbility>(AbilitySpec.Ability);
+	if (!Ability || Ability->AbilityTypeTag == KitsuneGameplayTags::Ability_Type_Hidden) return;
+
+	PendingAbilityNotifications.Add(FPendingAbilityNotification{AbilitySpec, EAbilityChangeType::AddAbility});
+	ScheduleAbilityNotificationFlush();
 }
 
 void UKitsuneAbilitySystemComponent::OnRemoveAbility(FGameplayAbilitySpec& AbilitySpec)
 {
 	Super::OnRemoveAbility(AbilitySpec);
 
-	if (const UKitsuneGameplayAbility* Ability = Cast<UKitsuneGameplayAbility>(AbilitySpec.Ability))
+	const UKitsuneGameplayAbility* Ability = Cast<UKitsuneGameplayAbility>(AbilitySpec.Ability);
+	if (!Ability || Ability->AbilityTypeTag == KitsuneGameplayTags::Ability_Type_Hidden) return;
+
+	// 此刻 Spec 还躺在 ActivatableAbilities 里（RemoveAtSwap 在后面），只能先记账，不能广播
+	PendingAbilityNotifications.Add(FPendingAbilityNotification{AbilitySpec, EAbilityChangeType::RemoveAbility});
+	ScheduleAbilityNotificationFlush();
+}
+
+void UKitsuneAbilitySystemComponent::ScheduleAbilityNotificationFlush()
+{
+	if (bAbilityNotificationScheduled) return;
+
+	if (UWorld* World = GetWorld())
 	{
-		if (Ability->AbilityTypeTag != KitsuneGameplayTags::Ability_Type_Hidden)
+		bAbilityNotificationScheduled = true;
+
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
-			OnAbilityNumChanged.Broadcast(AbilitySpec, EAbilityChangeType::RemoveAbility);
-		}
+			FlushPendingAbilityNotifications();
+		}));
+
+		return;
+	}
+
+	// 世界已经在销毁（退出 PIE / 关卡切换）：直接发，别把通知丢掉
+	FlushPendingAbilityNotifications();
+}
+
+void UKitsuneAbilitySystemComponent::FlushPendingAbilityNotifications()
+{
+	bAbilityNotificationScheduled = false;
+
+	const TArray<FPendingAbilityNotification> Notifications = MoveTemp(PendingAbilityNotifications);
+	PendingAbilityNotifications.Reset();
+
+	/*** 这里才广播。两个入口：
+	 *   ① 事务结束（EndAbilityListBatch）—— 增删已经全部执行完，读到的是最终列表；
+	 *   ② 本帧末 —— 给没包事务的散点增删（例如能力自己 EndAbility 里 ClearAbility）收尾。 ***/
+	for (const FPendingAbilityNotification& Notification : Notifications)
+	{
+		OnAbilityNumChanged.Broadcast(Notification.Spec, Notification.Type);
 	}
 }
 

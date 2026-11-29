@@ -1,6 +1,6 @@
-// [VMREFACTOR] 新增文件：ASC → UI 的唯一数据通道
 #include "UI/ViewModel/ASCViewModel.h"
 
+#include "AbilitySystemInterface.h"
 #include "AbilitySystem/KitsuneAbilitySystemComponent.h"
 #include "AbilitySystem/KitsuneAttributeSet.h"
 #include "AbilitySystem/Abilities/KitsuneGameplayAbility.h"
@@ -8,13 +8,11 @@
 
 namespace
 {
-	/** [VMREFACTOR] Hidden 类型不进技能栏（与 ASC 广播侧的过滤条件保持一致） */
 	bool IsShowableInAbilityBar(const UKitsuneGameplayAbility* Ability)
 	{
 		return Ability && Ability->AbilityTypeTag != KitsuneGameplayTags::Ability_Type_Hidden;
 	}
 
-	/** [VMREFACTOR] 纯展示快照：不含任何 GAS 句柄 */
 	FAbilityUIData MakeAbilityUIData(const UKitsuneGameplayAbility* Ability)
 	{
 		FAbilityUIData Data;
@@ -25,156 +23,31 @@ namespace
 		Data.Icon = Ability->GetAbilityIcon();
 		Data.AbilityTriggerKeyIcon = Ability->GetAbilityTriggerKeyIcon();
 		Data.CooldownTag = Ability->GetCooldownTag();
-		Data.Priority = Ability->GetPriority();
 		Data.SlotIndex = Ability->GetSlotIndex();
 
 		return Data;
 	}
 }
 
-void UASCViewModel::Deinitialize()
+bool UASCViewModel::CanCreateFor(const FViewModelHostInfo& HostInfo) const
 {
-	// [VMREFACTOR] 7 个属性委托 + 1 个能力委托全部按 this 解绑：可被多次调用
-	// [VMREFACTOR] 必须 IsValid：TWeakObjectPtr::Get() 对"已标记待销毁"的对象仍返回非空指针，
-	// [VMREFACTOR] 世界销毁时 ASC/PlayerState 往往比本 VM 先失效，直接解绑会踩到已释放的委托
-	if (UKitsuneAbilitySystemComponent* ASC = CachedASC.Get(); IsValid(ASC))
-	{
-		ASC->GetGameplayAttributeValueChangeDelegate(UKitsuneAttributeSet::GetHealthAttribute()).RemoveAll(this);
-		ASC->GetGameplayAttributeValueChangeDelegate(UKitsuneAttributeSet::GetMaxHealthAttribute()).RemoveAll(this);
-		ASC->GetGameplayAttributeValueChangeDelegate(UKitsuneAttributeSet::GetStaminaAttribute()).RemoveAll(this);
-		ASC->GetGameplayAttributeValueChangeDelegate(UKitsuneAttributeSet::GetMaxStaminaAttribute()).RemoveAll(this);
-		ASC->GetGameplayAttributeValueChangeDelegate(UKitsuneAttributeSet::GetVigorAttribute()).RemoveAll(this);
-		ASC->GetGameplayAttributeValueChangeDelegate(UKitsuneAttributeSet::GetMaxVigorAttribute()).RemoveAll(this);
-		ASC->GetGameplayAttributeValueChangeDelegate(UKitsuneAttributeSet::GetDamageTakenAttribute()).RemoveAll(this);
-
-		ASC->OnAbilityNumChanged.RemoveAll(this);
-	}
-
-	CachedASC.Reset();
-
-	Super::Deinitialize();
+	return IsValid(HostInfo.Host.Get()) && HostInfo.bHasASC;
 }
 
-void UASCViewModel::BindAbilitySystemComponent(UKitsuneAbilitySystemComponent* ASC)
+UObject* UASCViewModel::ResolveSource() const
 {
-	// [VMREFACTOR] Bind 失败只记日志、保持 NotReady，等下一次 Bind（不要引入 Failed 终态）
-	// [VMREFACTOR] IsValid：防止拿到"已待销毁"的 ASC
-	if (!IsValid(ASC))
+	AActor* Owner = GetOwnerActor();
+	if (!IsValid(Owner)) return nullptr;
+
+	if (const IAbilitySystemInterface* ASI = Cast<IAbilitySystemInterface>(Owner))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[VMREFACTOR] UASCViewModel: ASC 未就绪，等待下一次 Bind"));
-		return;
-	}
-
-	// [VMREFACTOR] 幂等：先全解绑（InitAbilityInfo 会跑两次：PossessedBy + OnRep_PlayerState）
-	Deinitialize();
-
-	ASC->GetGameplayAttributeValueChangeDelegate(
-		UKitsuneAttributeSet::GetHealthAttribute()).AddUObject(this, &ThisClass::HandleHealthChanged);
-	ASC->GetGameplayAttributeValueChangeDelegate(
-		UKitsuneAttributeSet::GetMaxHealthAttribute()).AddUObject(this, &ThisClass::HandleHealthChanged);
-	ASC->GetGameplayAttributeValueChangeDelegate(
-		UKitsuneAttributeSet::GetStaminaAttribute()).AddUObject(this, &ThisClass::HandleStaminaChanged);
-	ASC->GetGameplayAttributeValueChangeDelegate(
-		UKitsuneAttributeSet::GetMaxStaminaAttribute()).AddUObject(this, &ThisClass::HandleStaminaChanged);
-	ASC->GetGameplayAttributeValueChangeDelegate(
-		UKitsuneAttributeSet::GetVigorAttribute()).AddUObject(this, &ThisClass::HandleVigorChanged);
-	ASC->GetGameplayAttributeValueChangeDelegate(
-		UKitsuneAttributeSet::GetMaxVigorAttribute()).AddUObject(this, &ThisClass::HandleVigorChanged);
-	ASC->GetGameplayAttributeValueChangeDelegate(
-		UKitsuneAttributeSet::GetDamageTakenAttribute()).AddUObject(this, &ThisClass::HandleTakenDamageChanged);
-
-	// [VMREFACTOR] 技能增删：全量重建，避免维护"句柄 → 条目"的额外同步状态
-	// [VMREFACTOR] FGameplayAbilitySpec 只在 .cpp 里出现，头文件签名不引入 GAS 类型
-	ASC->OnAbilityNumChanged.AddWeakLambda(this,
-		[this](FGameplayAbilitySpec Spec, EAbilityChangeType Type)
+		if (UKitsuneAbilitySystemComponent* ASC = Cast<UKitsuneAbilitySystemComponent>(ASI->GetAbilitySystemComponent()))
 		{
-			RebuildAbilityUIData();
-			OnAbilityChanged.Broadcast();
-		});
-
-	CachedASC = ASC;
-
-	// [VMREFACTOR] 本地性判据统一用 IsLocallyControlled()，不用 NetMode 组合
-	Health = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetHealthAttribute());
-	MaxHealth = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetMaxHealthAttribute());
-	Stamina = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetStaminaAttribute());
-	MaxStamina = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetMaxStaminaAttribute());
-	Vigor = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetVigorAttribute());
-	MaxVigor = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetMaxVigorAttribute());
-
-	RebuildAbilityUIData();
-
-	BroadcastInitialAttributes();
-
-	MarkReady();
-}
-
-void UASCViewModel::RebuildAbilityUIData()
-{
-	AbilityUIData.Reset();
-
-	const UKitsuneAbilitySystemComponent* ASC = CachedASC.Get();
-	if (!IsValid(ASC)) return;
-
-	// [VMREFACTOR] 本地性在这里现算，不额外存一个 bool 成员（成员会过期，派生值不会）
-	const APawn* Pawn = Cast<APawn>(GetOwnerActor());
-	const bool bRemote = Pawn && !Pawn->IsLocallyControlled();
-
-	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
-	{
-		const UKitsuneGameplayAbility* Ability = Cast<UKitsuneGameplayAbility>(Spec.Ability);
-		if (!IsShowableInAbilityBar(Ability)) continue;
-
-		// [VMREFACTOR] 远端 Pawn 只保留显式配了槽位的技能（设计侧通过槽位表达"值得展示给别人"）
-		if (bRemote && Ability->GetSlotIndex() == INDEX_NONE) continue;
-
-		AbilityUIData.Add(MakeAbilityUIData(Ability));
-	}
-
-	ApplySlotOrdering();
-}
-
-void UASCViewModel::ApplySlotOrdering()
-{
-	// [VMREFACTOR] 1) 已显式占用的槽位
-	TArray<int32> UsedSlots;
-	for (const FAbilityUIData& Entry : AbilityUIData)
-	{
-		if (Entry.SlotIndex != INDEX_NONE)
-		{
-			UsedSlots.Add(Entry.SlotIndex);
+			return ASC;
 		}
 	}
 
-	// [VMREFACTOR] 2) 没配槽位的按 Priority 决定补位顺序
-	TArray<int32> PendingIndices;
-	for (int32 Index = 0; Index < AbilityUIData.Num(); ++Index)
-	{
-		if (AbilityUIData[Index].SlotIndex == INDEX_NONE)
-		{
-			PendingIndices.Add(Index);
-		}
-	}
-
-	PendingIndices.Sort([this](const int32 A, const int32 B)
-	{
-		return AbilityUIData[A].Priority < AbilityUIData[B].Priority;
-	});
-
-	// [VMREFACTOR] 3) 补最小的空闲槽位
-	int32 NextSlot = 0;
-	for (const int32 Index : PendingIndices)
-	{
-		while (UsedSlots.Contains(NextSlot)) ++NextSlot;
-		AbilityUIData[Index].SlotIndex = NextSlot;
-		UsedSlots.Add(NextSlot);
-	}
-
-	// [VMREFACTOR] 4) 快照按槽位排序，蓝图侧直接读也是有序的
-	AbilityUIData.Sort([](const FAbilityUIData& A, const FAbilityUIData& B)
-	{
-		return A.SlotIndex < B.SlotIndex;
-	});
+	return Owner->FindComponentByClass<UKitsuneAbilitySystemComponent>();
 }
 
 bool UASCViewModel::FindAbilityBySlot(const int32 SlotIndex, FAbilityUIData& OutData) const
@@ -191,61 +64,202 @@ bool UASCViewModel::FindAbilityBySlot(const int32 SlotIndex, FAbilityUIData& Out
 	return false;
 }
 
-void UASCViewModel::BroadcastInitialAttributes()
+bool UASCViewModel::IsCooldownActive(const FGameplayTag& CooldownTag) const
 {
-	// [VMREFACTOR] 统一在 Bind 完成后广播一次初始值，替代 HUD 里手写的 3 行 Broadcast
+	const UKitsuneAbilitySystemComponent* ASC = CachedASC.Get();
+	return CooldownTag.IsValid() && IsValid(ASC) && ASC->HasMatchingGameplayTag(CooldownTag);
+}
+
+bool UASCViewModel::GetCooldownInfo(const FGameplayTag& CooldownTag, float& OutRemainingTime,
+	float& OutDuration) const
+{
+	OutRemainingTime = 0.f;
+	OutDuration = 0.f;
+
+	const UKitsuneAbilitySystemComponent* ASC = CachedASC.Get();
+	if (!CooldownTag.IsValid() || !IsValid(ASC))
+	{
+		return false;
+	}
+
+	const FGameplayEffectQuery Query =
+		FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(CooldownTag));
+
+	const TArray<TPair<float, float>> TimeRemainingAndDuration =
+		ASC->GetActiveEffectsTimeRemainingAndDuration(Query);
+
+	bool bFound = false;
+	for (const TPair<float, float>& Pair : TimeRemainingAndDuration)
+	{
+		if (Pair.Key <= 0.f)
+		{
+			continue;
+		}
+
+		if (!bFound || Pair.Key > OutRemainingTime)
+		{
+			OutRemainingTime = Pair.Key;
+			OutDuration = Pair.Value;
+			bFound = true;
+		}
+	}
+
+	return bFound;
+}
+
+void UASCViewModel::OnBind(UObject* Source)
+{
+	UKitsuneAbilitySystemComponent* ASC = Cast<UKitsuneAbilitySystemComponent>(Source);
+	if (!IsValid(ASC))return;
+
+	BindAttributeDelegates(ASC, true);
+
+	ASC->OnAbilityNumChanged.AddWeakLambda(this,
+		[this](FGameplayAbilitySpec, EAbilityChangeType)
+		{
+			RebuildAbilityUIData();
+			OnAbilityChanged.Broadcast();
+		});
+}
+
+void UASCViewModel::OnSync(UObject* Source) 
+{
+	UKitsuneAbilitySystemComponent* ASC = Cast<UKitsuneAbilitySystemComponent>(Source);
+	if (!IsValid(ASC)) return;
+
+	CachedASC = ASC;
+
+	Health = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetHealthAttribute());
+	MaxHealth = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetMaxHealthAttribute());
+	Stamina = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetStaminaAttribute());
+	MaxStamina = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetMaxStaminaAttribute());
+	Vigor = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetVigorAttribute());
+	MaxVigor = ASC->GetNumericAttribute(UKitsuneAttributeSet::GetMaxVigorAttribute());
+
+	RebuildAbilityUIData();
+
+	BroadcastVitalDelegates();
+}
+
+void UASCViewModel::OnSourceLost()
+{	
+	if (UKitsuneAbilitySystemComponent* ASC = CachedASC.Get(); IsValid(ASC))
+	{
+		BindAttributeDelegates(ASC, false);
+
+		ASC->OnAbilityNumChanged.RemoveAll(this);
+	}
+
+	CachedASC.Reset();
+}
+
+void UASCViewModel::BindAttributeDelegates(UKitsuneAbilitySystemComponent* ASC, const bool bBind)
+{
+	if (!IsValid(ASC)) return;
+
+	using FAttributeGetter = FGameplayAttribute (*)();
+	using FAttributeHandler = void (UASCViewModel::*)(const FOnAttributeChangeData&);
+
+	struct FAttributeBinding
+	{
+		FAttributeGetter Getter;
+		FAttributeHandler Handler;
+	};
+
+	static const FAttributeBinding Bindings[] =
+	{
+		{&UKitsuneAttributeSet::GetHealthAttribute,      &UASCViewModel::HandleHealthChanged},
+		{&UKitsuneAttributeSet::GetMaxHealthAttribute,   &UASCViewModel::HandleHealthChanged},
+		{&UKitsuneAttributeSet::GetStaminaAttribute,     &UASCViewModel::HandleStaminaChanged},
+		{&UKitsuneAttributeSet::GetMaxStaminaAttribute,  &UASCViewModel::HandleStaminaChanged},
+		{&UKitsuneAttributeSet::GetVigorAttribute,       &UASCViewModel::HandleVigorChanged},
+		{&UKitsuneAttributeSet::GetMaxVigorAttribute,    &UASCViewModel::HandleVigorChanged},
+		{&UKitsuneAttributeSet::GetDamageTakenAttribute, &UASCViewModel::HandleTakenDamageChanged},
+	};
+
+	for (const auto& [Getter, Handler] : Bindings)
+	{
+		FOnGameplayAttributeValueChange& Delegate =
+			ASC->GetGameplayAttributeValueChangeDelegate(Getter());
+
+		if (bBind)
+		{
+			Delegate.AddUObject(this, Handler);
+		}
+		else
+		{
+			Delegate.RemoveAll(this);
+		}
+	}
+}
+
+void UASCViewModel::UpdateVitalPair(const FOnAttributeChangeData& Data, const FGameplayAttribute& MaxAttribute,
+                                    float& Value, float& MaxValue, const FOnAttributeChangedDelegate& Delegate)
+{
+	if (Data.Attribute == MaxAttribute)
+	{
+		MaxValue = Data.NewValue;
+	}
+	else
+	{
+		Value = Data.NewValue;
+	}
+
+	Delegate.Broadcast();
+}
+
+void UASCViewModel::BroadcastVitalDelegates()
+{
 	OnHealthPercentChanged.Broadcast();
 	OnStaminaPercentChanged.Broadcast();
 	OnVigorPercentChanged.Broadcast();
 	OnTakenDamageChanged.Broadcast();
-	OnAbilityChanged.Broadcast();
 }
 
 void UASCViewModel::HandleHealthChanged(const FOnAttributeChangeData& Data)
 {
-	// [VMREFACTOR] 同一次变化可能来自 Health 或 MaxHealth，靠 Attribute 区分
-	if (Data.Attribute == UKitsuneAttributeSet::GetMaxHealthAttribute())
-	{
-		MaxHealth = Data.NewValue;
-	}
-	else
-	{
-		Health = Data.NewValue;
-	}
-
-	OnHealthPercentChanged.Broadcast();
+	UpdateVitalPair(Data, UKitsuneAttributeSet::GetMaxHealthAttribute(), Health, MaxHealth,
+	                OnHealthPercentChanged);
 }
 
 void UASCViewModel::HandleStaminaChanged(const FOnAttributeChangeData& Data)
 {
-	if (Data.Attribute == UKitsuneAttributeSet::GetMaxStaminaAttribute())
-	{
-		MaxStamina = Data.NewValue;
-	}
-	else
-	{
-		Stamina = Data.NewValue;
-	}
-
-	OnStaminaPercentChanged.Broadcast();
+	UpdateVitalPair(Data, UKitsuneAttributeSet::GetMaxStaminaAttribute(), Stamina, MaxStamina,
+	                OnStaminaPercentChanged);
 }
 
 void UASCViewModel::HandleVigorChanged(const FOnAttributeChangeData& Data)
 {
-	if (Data.Attribute == UKitsuneAttributeSet::GetMaxVigorAttribute())
-	{
-		MaxVigor = Data.NewValue;
-	}
-	else
-	{
-		Vigor = Data.NewValue;
-	}
-
-	OnVigorPercentChanged.Broadcast();
+	UpdateVitalPair(Data, UKitsuneAttributeSet::GetMaxVigorAttribute(), Vigor, MaxVigor,
+	                OnVigorPercentChanged);
 }
 
 void UASCViewModel::HandleTakenDamageChanged(const FOnAttributeChangeData& Data)
 {
 	TakenDamage = Data.NewValue;
 	OnTakenDamageChanged.Broadcast();
+}
+
+
+void UASCViewModel::RebuildAbilityUIData()
+{
+	AbilityUIData.Reset();
+
+	const UKitsuneAbilitySystemComponent* ASC = CachedASC.Get();
+	if (!IsValid(ASC)) return;
+
+	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		const UKitsuneGameplayAbility* Ability = Cast<UKitsuneGameplayAbility>(Spec.Ability);
+		if (!IsShowableInAbilityBar(Ability)) continue;
+
+		if (Ability->GetSlotIndex() == INDEX_NONE) continue;
+
+		AbilityUIData.Add(MakeAbilityUIData(Ability));
+	}
+
+	AbilityUIData.Sort([](const FAbilityUIData& A, const FAbilityUIData& B)
+	{
+		return A.SlotIndex < B.SlotIndex;
+	});
 }
