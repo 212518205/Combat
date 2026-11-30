@@ -38,6 +38,7 @@ public:
 	UFUNCTION(BlueprintPure)
 	bool IsLoggedIn() const { return AccountID > 0 && !AccessToken.IsEmpty(); }
 	const FString& GetAccessToken() const { return AccessToken; }
+	int64 GetAccountID() const { return AccountID; }
 	
 	void SendJsonRequest(
 		const FString& Path,

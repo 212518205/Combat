@@ -39,4 +39,5 @@ Thumbs.db
 # ==================== Personal Notes & Generated Docs ====================
 # 注意：必须用前导斜杠锚定仓库根目录，否则会误伤 Source/Kitsune/
 /Kitsune/
+/Docs/
 /项目全扫描报告.md

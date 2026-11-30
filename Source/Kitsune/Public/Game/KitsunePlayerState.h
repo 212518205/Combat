@@ -7,6 +7,7 @@
 #include"AbilitySystemInterface.h"
 #include "KitsunePlayerState.generated.h"
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnPlayerUIDChangedDelegate, int64);
 
 class UAbilitySystemComponent;
 class UAttributeSet;
@@ -21,14 +22,15 @@ class KITSUNE_API AKitsunePlayerState : public APlayerState, public IAbilitySyst
 
 public:
 	AKitsunePlayerState();
+	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	UAttributeSet* GetAttributeSet() const;
 	
 	int64 GetPlayerUID() const { return PlayerUID; }
-	void SetPlayerUID(const int64 InUID) { PlayerUID = InUID; }
+	void SetPlayerUID(const int64 InUID);
 	
-	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+	FOnPlayerUIDChangedDelegate OnPlayerUIDChanged;
 	
 protected:
 	UPROPERTY()

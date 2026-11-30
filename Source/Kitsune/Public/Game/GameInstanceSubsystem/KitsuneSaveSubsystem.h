@@ -19,6 +19,9 @@ struct FSaveGameContext
 	TArray<TScriptInterface<ISavableInterface>> Targets;
 	
 	UPROPERTY()
+	TArray<TObjectPtr<UObject>> LoadedTargets;
+	
+	UPROPERTY()
 	TObjectPtr<UKitsuneSaveGame> SaveGame;
 };
 
@@ -34,6 +37,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 	static UKitsuneSaveSubsystem* GetSaveSubsystem(const UObject* WorldContextObject);
+	
+	void EnsureLoadedForPlayer(const int64 PlayerUID);
 	
 	UFUNCTION(BlueprintCallable)
 	void RegisterForSaving(const int64 PlayerUID, const TScriptInterface<ISavableInterface>& Savable);

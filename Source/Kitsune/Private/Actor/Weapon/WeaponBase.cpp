@@ -33,17 +33,19 @@ void AWeaponBase::GiveWeaponInitialAbilityToASC(UAbilitySystemComponent* TargetA
 void AWeaponBase::OnWeaponBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	const APawn* WeaponPawn = GetInstigator<APawn>();
+
+	if (!HasAuthority()) return;
+
+	APawn* WeaponPawn = GetInstigator<APawn>();
 	if (!WeaponPawn)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Weapon] %s overlap 时 Instigator 为空 （NetMode = %d）Owner = %s"), 
-			*GetName(), static_cast<int32>(GetNetMode()), *GetNameSafe(GetAttachParentActor()));
+		UE_LOG(LogTemp, Verbose, TEXT("[Weapon] %s overlap 起手时无持有者，忽略"), *GetName());
 		return;
 	}
 
-	if (APawn* HitPawn=Cast<APawn>(OtherActor))
+	if (APawn* HitPawn = Cast<APawn>(OtherActor))
 	{
-		if (UKitsuneFunctionLibrary::IsHostileToActor(GetInstigator(),HitPawn))
+		if (UKitsuneFunctionLibrary::IsHostileToActor(WeaponPawn, HitPawn))
 		{
 			WeaponBeginOverlap.ExecuteIfBound(HitPawn);
 		}
@@ -53,12 +55,14 @@ void AWeaponBase::OnWeaponBeginOverlap(UPrimitiveComponent* OverlappedComponent,
 void AWeaponBase::OnWeaponEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
-	const APawn* WeaponPawn = GetInstigator<APawn>();
-	check(WeaponPawn);
+	if (!HasAuthority()) return;
+
+	APawn* WeaponPawn = GetInstigator<APawn>();
+	if (!WeaponPawn) return;
 
 	if (APawn* HitPawn = Cast<APawn>(OtherActor))
 	{
-		if (UKitsuneFunctionLibrary::IsHostileToActor(GetInstigator(), HitPawn))
+		if (UKitsuneFunctionLibrary::IsHostileToActor(WeaponPawn, HitPawn))
 		{
 			WeaponEndOverlap.ExecuteIfBound(HitPawn);
 		}

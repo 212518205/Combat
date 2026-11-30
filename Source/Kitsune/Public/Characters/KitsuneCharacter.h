@@ -32,7 +32,7 @@ public:
 	virtual UInteractionComponent* GetInteractionComp() override;
 	/***   ...IPawnInteractInterface Interface End...     ***/
 	
-	void BindAndLoadSave() const;
+	void HandlePlayerUIDChanged(const int64 InUID) const;
 	
 	UInventoryComponent* GetInventoryComponent() const { return InventoryComp; }
 

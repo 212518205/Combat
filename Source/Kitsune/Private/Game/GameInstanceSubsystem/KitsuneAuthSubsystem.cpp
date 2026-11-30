@@ -14,7 +14,12 @@
 
 namespace
 {
-	const FString SessionFile = TEXT("Auth/Session.json");
+	FString GetSessionFileName()
+	{
+		return UE::GetPlayInEditorID() >= 0
+			? FString::Printf(TEXT("Auth/Session_%d.json"), UE::GetPlayInEditorID())
+			: TEXT("Auth/Session.json");
+	}
 }
 
 void UKitsuneAuthSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -45,8 +50,8 @@ void UKitsuneAuthSubsystem::ValidateToken(const FString& InToken, TFunction<void
 		if (OnDone)
 		{
 			OnDone(false, 0);
-			return;
 		}
+		return;
 	}
 	
 	SendJsonRequest(TEXT("/me"), TEXT("GET"), nullptr,
@@ -175,10 +180,9 @@ void UKitsuneAuthSubsystem::SendJsonRequest(const FString& Path, const FString& 
 	Request->SetURL(BaseURL + Path);
 	Request->SetVerb(Verb);
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
-	FString TokenToSend = OverrideToken.IsEmpty() ? AccessToken : OverrideToken;
-	if (!AccessToken.IsEmpty())
+	if (const FString TokenToSend = OverrideToken.IsEmpty() ? AccessToken : OverrideToken; !TokenToSend.IsEmpty())
 	{
-		Request->SetHeader(TEXT("Authorization"), FString::Printf(TEXT("Bearer %s"), *AccessToken));
+		Request->SetHeader(TEXT("Authorization"), FString::Printf(TEXT("Bearer %s"), *TokenToSend));
 	}
 	Request->SetContentAsString(BodyString);
 	Request->SetTimeout(10.f);
@@ -256,7 +260,7 @@ void UKitsuneAuthSubsystem::RequestProfile()
 
 void UKitsuneAuthSubsystem::SaveSession() const
 {
-	const FString FilePath = FPaths::Combine(FPaths::ProjectSavedDir(), SessionFile);
+	const FString FilePath = FPaths::Combine(FPaths::ProjectSavedDir(), GetSessionFileName());
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(FilePath), true);
 
 	const TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
@@ -275,7 +279,7 @@ void UKitsuneAuthSubsystem::SaveSession() const
 
 bool UKitsuneAuthSubsystem::LoadSession()
 {
-	const FString FilePath = FPaths::Combine(FPaths::ProjectSavedDir(), SessionFile);
+	const FString FilePath = FPaths::Combine(FPaths::ProjectSavedDir(), GetSessionFileName());
 
 	FString Raw;
 	if (!FFileHelper::LoadFileToString(Raw, *FilePath))
@@ -310,6 +314,6 @@ void UKitsuneAuthSubsystem::ClearSession()
 	RefreshToken.Reset();
 	DisplayName.Reset();
 
-	const FString FilePath = FPaths::Combine(FPaths::ProjectSavedDir(), SessionFile);
+	const FString FilePath = FPaths::Combine(FPaths::ProjectSavedDir(), GetSessionFileName());
 	IFileManager::Get().Delete(*FilePath, false, true, true);
 }

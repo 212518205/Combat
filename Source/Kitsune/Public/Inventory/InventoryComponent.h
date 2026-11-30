@@ -62,6 +62,8 @@ class KITSUNE_API UInventoryComponent : public UKitsuneExtensionComponent, publi
 	GENERATED_BODY()
 
 public:
+	UInventoryComponent();
+	virtual void PostInitProperties() override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;

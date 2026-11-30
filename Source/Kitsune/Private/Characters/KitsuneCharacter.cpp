@@ -43,6 +43,12 @@ void AKitsuneCharacter::PossessedBy(AController* NewController)
 	Super::PossessedBy(NewController);
 
 	InitAbilityInfo();
+	if (AKitsunePlayerState* PS = Cast<AKitsunePlayerState>(GetPlayerState()))
+	{
+		PS->OnPlayerUIDChanged.RemoveAll(this);
+		PS->OnPlayerUIDChanged.AddUObject(this, &ThisClass::HandlePlayerUIDChanged);
+		HandlePlayerUIDChanged(PS->GetPlayerUID());
+	}
 }
 
 void AKitsuneCharacter::OnRep_PlayerState()
@@ -50,10 +56,6 @@ void AKitsuneCharacter::OnRep_PlayerState()
 	Super::OnRep_PlayerState();
 
 	InitAbilityInfo();
-	
-	BindAndLoadSave();
-	
-	
 }
 
 UKitsuneCombatComponent* AKitsuneCharacter::GetKitsuneCombatComponent() const
@@ -66,20 +68,23 @@ UInteractionComponent* AKitsuneCharacter::GetInteractionComp()
 	return InteractComponent;
 }
 
-void AKitsuneCharacter::BindAndLoadSave() const
+void AKitsuneCharacter::HandlePlayerUIDChanged(const int64 InUID) const
 {
-	const AKitsunePlayerState* KitsunePlayerState = Cast<AKitsunePlayerState>(GetPlayerState());
-	if (!KitsunePlayerState || KitsunePlayerState->GetPlayerUID() <= 0)return;
 	if (!HasAuthority())return;
+
+	const AKitsunePlayerState* PS = Cast<AKitsunePlayerState>(GetPlayerState());
+	const int64 ValidValue = InUID > 0 ? InUID : PS ? PS->GetPlayerUID() : 0;
+	if (!PS || ValidValue <= 0)return;
 	
 	if (UKitsuneSaveSubsystem* Subsystem = UKitsuneSaveSubsystem::GetSaveSubsystem(this))
 	{
 		for (UActorComponent* SavableComp : GetComponentsByInterface(USavableInterface::StaticClass()))
 		{
-			Subsystem->RegisterForSaving(KitsunePlayerState->GetPlayerUID(), SavableComp);
+			Subsystem->RegisterForSaving(ValidValue, SavableComp);
 		}
-		Subsystem->LoadGameForPlayer(KitsunePlayerState->GetPlayerUID());
+		Subsystem->LoadGameForPlayer(ValidValue);
 	}
+	
 }
 
 void AKitsuneCharacter::InitAbilityInfo()

@@ -13,8 +13,11 @@ UKitsuneSaveGame* UKitsuneSaveGame::LoadOrCreate(const FString& SlotName)
 {	
 	if (UKitsuneSaveGame* Existing = Cast<UKitsuneSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName, KitsuneSave::UserIndex)))
 	{
+		UE_LOG(LogTemp, Log, TEXT("[Save] 读取槽位 %s：items=%d"), *SlotName, Existing->Inventory.Items.Num());
 		return Existing;
 	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[Save] 读不到槽位 %s，创建空存档"), *SlotName);
 	return Cast<UKitsuneSaveGame>(UGameplayStatics::CreateSaveGameObject(UKitsuneSaveGame::StaticClass()));
 }
 

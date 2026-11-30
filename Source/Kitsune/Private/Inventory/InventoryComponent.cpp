@@ -20,13 +20,22 @@
 
 void FInventoryArray::PostReplicatedAdd(const TArrayView<int32> AddedIndices, int32 FinalSize)
 {
-	if (!Owner)return;
+	if (!Owner)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Inv] PostReplicatedAdd 时 Owner 为空，条目不会广播给 UI"));
+		return;
+	}
 	
 	for (const int32 Index : AddedIndices)
 	{
 		if (UInventoryItemInstance* ItemInstance = Items[Index].ItemInstance)
 		{
 			Owner->ItemChanged.Broadcast(ItemInstance, EInventoryItemChangeType::Added);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+				TEXT("[Inv] 复制到的背包条目实例为空，检查角色蓝图的 bReplicateUsingRegisteredSubObjectList"));
 		}
 	}
 }
@@ -57,10 +66,20 @@ void FInventoryArray::PreReplicatedRemove(const TArrayView<int32> RemoveIndices,
 	}
 }
 
+UInventoryComponent::UInventoryComponent()
+{
+	SetIsReplicatedByDefault(true);
+}
+
+void UInventoryComponent::PostInitProperties()
+{
+	Super::PostInitProperties();
+}
+
 void UInventoryComponent::BeginPlay()
 {
 	Super::BeginPlay();
-
+	
 	InventoryItems.Owner = this;
 
 	if (GetOwner() && GetOwner()->HasAuthority() && UnlockedByCategory.Num() == 0)
@@ -72,7 +91,6 @@ void UInventoryComponent::BeginPlay()
 			UnlockedByCategory.Emplace(CategoryID, Config.InitialUnlockedSlots);
 		}
 	}
-
 }
 
 void UInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -90,8 +108,15 @@ void UInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void UInventoryComponent::AddItem_Implementation(UInventoryItemInstance* InItemInstance)
 {
-	if (!InItemInstance || !InItemInstance->GetItemDef())
+	if (!InItemInstance)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[Inv] AddItem 收到空实例：RPC 参数丢了，或者道具已经被销毁（%s）"), *GetName());
+		return;
+	}
+
+	if (!InItemInstance->GetItemDef())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Inv] AddItem 的实例没有 ItemDef，丢弃（%s）"), *GetNameSafe(InItemInstance));
 		return;
 	}
 
@@ -120,12 +145,20 @@ void UInventoryComponent::AddItem_Implementation(UInventoryItemInstance* InItemI
 				{
 					ItemChanged.Broadcast(Item, EInventoryItemChangeType::StackChanged);
 				}
+
+				UE_LOG(LogTemp, Log, TEXT("[Inv] 堆叠入包 def=%s now=%d items=%d"),
+					*GetNameSafe(InItemDef), Item->StackCount, InventoryItems.Items.Num());
 				return;
 			}
 		}
 	}
 
 	UInventoryItemInstance* NewItem = InItemInstance->CreateInstanceCopy(this);
+	if (!NewItem)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[Inv] AddItem 创建实例副本失败（%s）"), *GetNameSafe(InItemDef));
+		return;
+	}
 
 	if (IsUsingRegisteredSubObjectList() && IsReadyForReplication())
 	{
@@ -151,6 +184,9 @@ void UInventoryComponent::AddItem_Implementation(UInventoryItemInstance* InItemI
 	{
 		Subsystem->MarkDirty(GetSavePlayerUID());
 	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Inv] 拾取入包 def=%s stack=%d uid=%lld items=%d"),
+		*GetNameSafe(InItemDef), ToAdd, GetSavePlayerUID(), InventoryItems.Items.Num());
 }
 
 

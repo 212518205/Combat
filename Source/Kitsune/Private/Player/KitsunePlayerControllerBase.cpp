@@ -3,6 +3,8 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
 #include "Characters/KitsuneCharacter.h"
+#include "Game/KitsunePlayerState.h"
+#include "Game/GameInstanceSubsystem/KitsuneAuthSubsystem.h"
 #include "GameFramework/GameModeBase.h"
 #include "Input/KitsuneInputConfig.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
@@ -39,11 +41,40 @@ void AKitsunePlayerControllerBase::TravelToLevel_Implementation(const FString& L
 
 	// [KS-EDIT] bAbsolute 必须为 false，否则会丢掉当前 Host/Port，切图后 NetDriver 起不来
 	World->ServerTravel(TravelURL, false);
-
 	// [KS-EDIT] ServerTravel 默认把切换倒计时设为 ServerTravelPause（4 秒），压到 1 秒
 	World->NextSwitchCountdown = FMath::Min(World->NextSwitchCountdown, 1.0f);
 }
 
+
+void AKitsunePlayerControllerBase::Server_Authenticate_Implementation(const FString& InAccessToken)
+{
+	UKitsuneAuthSubsystem* Auth = UKitsuneAuthSubsystem::Get(this);
+	if (!Auth)return;
+	
+	TWeakObjectPtr<AKitsunePlayerControllerBase> WeakThis(this);
+	Auth->ValidateToken(InAccessToken, 
+		[WeakThis](const bool bOK, const int64 AccountID)
+		{
+			const AKitsunePlayerControllerBase* Self = WeakThis.Get();
+			if (!Self)return;
+			
+			if (!bOK || AccountID <= 0)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Auth %s 校验失败Authenticate"), *Self->GetName());
+				return;
+			}
+			
+			AKitsunePlayerState* PS = Self->GetPlayerState<AKitsunePlayerState>();
+			if (!PS)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Auth 校验成功但获取PlayerState失败"));
+				return;
+			}
+			
+			PS->SetPlayerUID(AccountID);
+			UE_LOG(LogTemp, Log, TEXT("[Auth] %s 认证成功 uid=%lld"), *Self->GetName(), AccountID);
+		});
+}
 
 void AKitsunePlayerControllerBase::OnControlledPawnChanged()
 {
@@ -88,6 +119,36 @@ void AKitsunePlayerControllerBase::BeginPlay()
 {
 	Super::BeginPlay();
 	
+	if (!IsLocalController())return;
+	if (GetNetMode() == NM_Standalone)return;
+	
+	UKitsuneAuthSubsystem* Auth = UKitsuneAuthSubsystem::Get(this);
+	if (!Auth || !Auth->IsLoggedIn())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Auth 本地未登录， 跳过 PlayerUID 写入"));
+		return;
+	}
+	
+	if (HasAuthority())
+	{
+		/***  专门针对监听服务器模式测试用   `BC@` ***/
+		TWeakObjectPtr<AKitsunePlayerControllerBase> WeakThis(this);
+		GetWorldTimerManager().SetTimerForNextTick(
+			[WeakThis]()
+			{
+				AKitsunePlayerControllerBase* Self = WeakThis.Get();
+				if (!Self)return;
+				UKitsuneAuthSubsystem* LocalAuth = UKitsuneAuthSubsystem::Get(Self);
+				AKitsunePlayerState* PS = Self->GetPlayerState<AKitsunePlayerState>();
+				if (!LocalAuth || !PS)return;
+				
+				PS->SetPlayerUID(LocalAuth->GetAccountID());
+			});
+	}
+	else
+	{
+		Server_Authenticate(Auth->GetAccessToken());
+	}
 }
 
 void AKitsunePlayerControllerBase::SetupInputComponent()

@@ -93,7 +93,7 @@ UInventoryItemInstance* UWidgetMainHudScreen::GetSelectedItemInstance() const
 	{
 		ItemInstance = Cast<UInventoryItemInstance>(CommonListView_Prompt->GetItemAt(0));
 	}
-	
+
 	return ItemInstance;
 }
 

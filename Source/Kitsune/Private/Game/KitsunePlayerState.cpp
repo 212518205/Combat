@@ -25,6 +25,21 @@ UAttributeSet* AKitsunePlayerState::GetAttributeSet() const
 	return AttributeSet;
 }
 
+void AKitsunePlayerState::SetPlayerUID(const int64 InUID)
+{
+	if (!HasAuthority())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Auth 非权威端设置UID = %lld"), InUID);
+		return;
+	}
+	
+	if (PlayerUID == InUID)return;
+	
+	PlayerUID = InUID;
+	ForceNetUpdate();
+	OnRep_PlayerUID();
+}
+
 void AKitsunePlayerState::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -34,4 +49,7 @@ void AKitsunePlayerState::GetLifetimeReplicatedProps(TArray<class FLifetimePrope
 
 void AKitsunePlayerState::OnRep_PlayerUID()
 {
+	UE_LOG(LogTemp, Verbose, TEXT("[PS] PlayerUID=%lld NetMode=%d"),
+	   PlayerUID, static_cast<int32>(GetNetMode()));
+	OnPlayerUIDChanged.Broadcast(PlayerUID);
 }

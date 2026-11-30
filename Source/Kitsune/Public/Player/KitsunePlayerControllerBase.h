@@ -18,13 +18,15 @@ class KITSUNE_API AKitsunePlayerControllerBase : public APlayerController
 	
 public:
 	virtual void OnRep_Pawn() override;
-
 protected:
 	UFUNCTION(Server, Reliable, BlueprintCallable)
 	void TravelToLevel(const FString& LevelName,
 					   TSubclassOf<AGameModeBase> GameModeClass,
 					   const bool bSeamless,
 					   const bool bListen); 
+	
+	UFUNCTION(Server, Reliable)
+	void Server_Authenticate(const FString& InAccessToken);
 	
 	virtual void OnControlledPawnChanged();
 	virtual UKitsuneInputConfig* GetInputConfig() { return nullptr; }

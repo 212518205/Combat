@@ -1,9 +1,5 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Game/GameInstanceSubsystem/KitsuneSaveSubsystem.h"
 
-#include "Game/GameInstance/KitsuneGameInstance.h"
 #include "Game/SaveGame/KitsuneSaveGame.h"
 #include "Interfaces/SavableInterface.h"
 
@@ -31,11 +27,27 @@ UKitsuneSaveSubsystem* UKitsuneSaveSubsystem::GetSaveSubsystem(const UObject* Wo
 	return nullptr;
 }
 
+void UKitsuneSaveSubsystem::EnsureLoadedForPlayer(const int64 PlayerUID)
+{
+	FSaveGameContext* Found = PlayerSaveGameContexts.Find(PlayerUID);
+	if (!Found || !Found->SaveGame)return;
+	
+	for (const TScriptInterface<ISavableInterface>& Target : Found->Targets)
+	{
+		UObject* Obj = Target.GetObject();
+		if (!Obj || Found->LoadedTargets.Contains(Obj))continue;
+		
+		Target->LoadFrom(Found->SaveGame);
+		Found->LoadedTargets.Add(Obj);
+		UE_LOG(LogTemp, Warning, TEXT("[Load] uid=%lld target=%s"), PlayerUID, *Obj->GetName());
+	}
+}
+
 void UKitsuneSaveSubsystem::RegisterForSaving(const int64 PlayerUID, const TScriptInterface<ISavableInterface>& Savable)
 {
 	if (PlayerUID <= 0 || !Savable) return;
 	
-	auto& [Targets, SaveGame] = PlayerSaveGameContexts.FindOrAdd(PlayerUID);
+	auto& [Targets, LoadedTargets, SaveGame] = PlayerSaveGameContexts.FindOrAdd(PlayerUID);
 	if (!SaveGame)
 	{
 		SaveGame = UKitsuneSaveGame::LoadOrCreate(UKitsuneSaveGame::MakePlayerSlotName(PlayerUID));
@@ -48,16 +60,22 @@ void UKitsuneSaveSubsystem::RegisterForSaving(const int64 PlayerUID, const TScri
 
 void UKitsuneSaveSubsystem::UnRegisterForSaving(const TScriptInterface<ISavableInterface>& Savable)
 {
-	if (!Savable)return;
-	const int64 PlayerUID = Savable->GetSavePlayerUID();
-	if (PlayerUID <= 0)return;
-	if (FSaveGameContext* Found = PlayerSaveGameContexts.Find(PlayerUID))
+	if (!Savable) return;
+	UObject* Obj = Savable.GetObject();
+	if (!Obj) return;
+
+	for (auto& [UID, Ctx] : PlayerSaveGameContexts)
 	{
-		if (Found->Targets.Remove(Savable) > 0 && Found->SaveGame)
+		if (Ctx.Targets.Remove(Savable) == 0) continue;
+
+		Ctx.LoadedTargets.Remove(Obj);
+
+		if (Ctx.SaveGame)
 		{
-			Savable->SaveTo(Found->SaveGame);
-			Found->SaveGame->SaveToSlot(UKitsuneSaveGame::MakePlayerSlotName(PlayerUID));
+			Savable->SaveTo(Ctx.SaveGame);
+			Ctx.SaveGame->SaveToSlot(UKitsuneSaveGame::MakePlayerSlotName(UID));
 		}
+		break;
 	}
 }
 
@@ -78,15 +96,28 @@ void UKitsuneSaveSubsystem::SaveGameForPlayer(const int64 PlayerUID)
 
 void UKitsuneSaveSubsystem::LoadGameForPlayer(const int64 PlayerUID)
 {
-	if (FSaveGameContext* Found = PlayerSaveGameContexts.Find(PlayerUID))
+	FSaveGameContext* Found = PlayerSaveGameContexts.Find(PlayerUID);
+	if (!Found)
 	{
-		for (const TScriptInterface<ISavableInterface>& Target : Found->Targets)
+		UE_LOG(LogTemp, Warning, TEXT("[Load] uid=%lld 没有存档上下文（还没有 Savable 注册过）"), PlayerUID);
+		return;
+	}
+
+	const int32 SavedItems = Found->SaveGame ? Found->SaveGame->Inventory.Items.Num() : 0;
+	UE_LOG(LogTemp, Warning, TEXT("[Load] uid=%lld targets=%d save=%d savedItems=%d"),
+		PlayerUID, Found->Targets.Num(), Found->SaveGame ? 1 : 0, SavedItems);
+
+	for (const TScriptInterface<ISavableInterface>& Target : Found->Targets)
+	{
+		UObject* TargetObject = Target.GetObject();
+		if (!TargetObject)
 		{
-			if (Target)
-			{
-				Target->LoadFrom(Found->SaveGame);
-			}
+			UE_LOG(LogTemp, Warning, TEXT("[Load] uid=%lld 有目标已失效，跳过"), PlayerUID);
+			continue;
 		}
+
+		Target->LoadFrom(Found->SaveGame);
+		UE_LOG(LogTemp, Warning, TEXT("[Load] uid=%lld target=%s"), PlayerUID, *TargetObject->GetName());
 	}
 }
 
@@ -113,7 +144,7 @@ UKitsuneSaveGame* UKitsuneSaveSubsystem::GetOrCreatePlayerSaveGame(const int64 P
 			return Found->SaveGame;
 		}
 	}
-	auto& [Targets, SaveGame] = PlayerSaveGameContexts.FindOrAdd(PlayerUID);
+	auto& [Targets, LoadedTargets, SaveGame] = PlayerSaveGameContexts.FindOrAdd(PlayerUID);
 	if (!SaveGame)
 	{
 		SaveGame = UKitsuneSaveGame::LoadOrCreate(UKitsuneSaveGame::MakePlayerSlotName(PlayerUID));
