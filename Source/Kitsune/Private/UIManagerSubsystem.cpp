@@ -28,14 +28,11 @@ UUIManagerSubsystem* UUIManagerSubsystem::GetUIManager(const UObject* WorldConte
 
 bool UUIManagerSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
-	if (!CastChecked<UGameInstance>(Outer)->IsDedicatedServerInstance()) 
-	{
-		TArray<UClass*> UIManagerClasses;
-		GetDerivedClasses(GetClass(), UIManagerClasses);
+	if (IsRunningDedicatedServer()) return false;
 
-		return UIManagerClasses.IsEmpty(); 
-	}
-	return false;
+	TArray<UClass*> UIManagerClasses;
+	GetDerivedClasses(GetClass(), UIManagerClasses);
+	return UIManagerClasses.IsEmpty();
 }
 
 void UUIManagerSubsystem::OnWorldChangedCleanup(const UWorld* NewWorld)

@@ -109,7 +109,7 @@ void UKitsuneSaveSubsystem::LoadGameForPlayer(const int64 PlayerUID)
 
 	for (const TScriptInterface<ISavableInterface>& Target : Found->Targets)
 	{
-		UObject* TargetObject = Target.GetObject();
+		const UObject* TargetObject = Target.GetObject();
 		if (!TargetObject)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[Load] uid=%lld 有目标已失效，跳过"), PlayerUID);

@@ -2,12 +2,14 @@
   "name": "kitsune-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Kitsune 中央服务：账号 / 登录 / （后续）房间目录、聊天、排行",
+  "description": "Kitsune 中央服务：账号 / 登录 / 实例分配与准入（后续）聊天、排行",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "smoke": "powershell -ExecutionPolicy Bypass -File scripts/smoke-test.ps1"
+    "agent": "node ds-agent/agent.js",
+    "smoke": "powershell -ExecutionPolicy Bypass -File scripts/smoke-test.ps1",
+    "smoke:instances": "node scripts/instances-smoke.js"
   },
   "engines": {
     "node": ">=18"

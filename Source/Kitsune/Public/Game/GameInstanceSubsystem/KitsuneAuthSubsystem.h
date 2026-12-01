@@ -19,6 +19,7 @@ class KITSUNE_API UKitsuneAuthSubsystem : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	
 	static UKitsuneAuthSubsystem* Get(const UObject* WorldContextObject);
 	void ValidateToken(const FString& InToken, TFunction<void(bool bOK, int64 AccountID)> OnDone);

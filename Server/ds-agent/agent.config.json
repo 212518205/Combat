@@ -1,0 +1,10 @@
+{
+  "agent_port": 9100,
+  "token": "dev-agent-token",
+  "editor": "E:\\Develop\\UE\\UE_5.6\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+  "project": "E:\\Projects\\UE55\\Kitsune\\Kitsune.uproject",
+  "map_root": "/Game/BluePrints/Maps",
+  "port_range": [7778, 7788],
+  "extra_args": ["-log", "-t.MaxFPS=30"],
+  "log_dir": "../data/ds-logs"
+}

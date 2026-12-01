@@ -34,6 +34,12 @@ void UKitsuneAuthSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+bool UKitsuneAuthSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	if (!Super::ShouldCreateSubsystem(Outer)) return false;
+	return !IsRunningDedicatedServer();
+}
+
 UKitsuneAuthSubsystem* UKitsuneAuthSubsystem::Get(const UObject* WorldContextObject)
 {
 	if (const UGameInstance* GI = UGameplayStatics::GetGameInstance(WorldContextObject))

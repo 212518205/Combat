@@ -82,7 +82,7 @@ void AKitsuneCharacter::HandlePlayerUIDChanged(const int64 InUID) const
 		{
 			Subsystem->RegisterForSaving(ValidValue, SavableComp);
 		}
-		Subsystem->LoadGameForPlayer(ValidValue);
+		Subsystem->EnsureLoadedForPlayer(InUID);
 	}
 	
 }

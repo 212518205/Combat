@@ -4,12 +4,14 @@
 #include "Game/KitsuneGameModeBase.h"
 
 #include "Game/KitsuneGameStateBase.h"
+#include "Game/KitsunePlayerState.h"
+#include "Game/GameInstance/KitsuneTicket.h"
+#include "Game/GameInstanceSubsystem/KitsuneInstanceSubsystem.h"
 
 void AKitsuneGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	// [KS-EDIT] 用 IsNull() 判断是否配置；IsValid() 是"已加载且有效"，资产未加载时会误判为未配置
 	if (!HasAuthority() || FactionPreset.IsNull()) return;
 
 	UDataAssetFactionMatrix* Matrix = FactionPreset.LoadSynchronous();
@@ -22,5 +24,52 @@ void AKitsuneGameModeBase::BeginPlay()
 	if (AKitsuneGameStateBase* KitsuneGameState = GetGameState<AKitsuneGameStateBase>())
 	{
 		KitsuneGameState->SetFactionPreset(Matrix);
+	}
+}
+
+APlayerController* AKitsuneGameModeBase::Login(UPlayer* NewPlayer, ENetRole InRemoteRole, const FString& Portal,
+	const FString& Options, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+	const UWorld* World = GetWorld();
+	const bool bTicketRequired =
+		World && World->WorldType == EWorldType::Game && World->GetNetMode() == NM_DedicatedServer;
+
+	if (!bTicketRequired)
+	{
+		return Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
+	}
+	
+	const UKitsuneInstanceSubsystem* Inst = UKitsuneInstanceSubsystem::Get(this);
+	if (!Inst || !Inst->IsReady())
+	{
+		ErrorMessage = TEXT("instance_not_ready");
+		return nullptr;
+	}
+	
+	FKitsuneTicketClaims Claims;
+	if (!FKitsuneTicket::VerifyFromOptions(Options, Inst->GetSignKey(), Inst->GetInstanceID(), Claims, ErrorMessage))
+	{
+		return nullptr;
+	}
+	
+	APlayerController* PC = Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
+	if (PC && Claims.bValid)
+	{
+		PendingClaims.Add(PC, Claims);
+	}
+	
+	return PC;
+}
+
+void AKitsuneGameModeBase::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+
+	if (FKitsuneTicketClaims Claims; PendingClaims.RemoveAndCopyValue(NewPlayer, Claims))
+	{
+		if (AKitsunePlayerState* PS = NewPlayer->GetPlayerState<AKitsunePlayerState>())
+		{
+			PS->SetPlayerUID(Claims.AccountID);
+		}
 	}
 }

@@ -1,6 +1,7 @@
 const express = require('express');
 
 const { authRouter, meRouter } = require('./auth');
+const { router: instancesRouter } = require('./instances/router');
 const { requestLogger } = require('./middleware');
 
 const app = express();
@@ -20,6 +21,7 @@ app.get('/health', (req, res) => {
 
 app.use('/auth', authRouter);
 app.use(meRouter); // GET /me —— 世界进程校验玩家身份用
+app.use('/instances', instancesRouter); // P2 实例分配：注册 / 心跳 / 分配 / 签票
 
 // ---------------------------------------------------------------- 后续扩展位置
 // P1: app.use('/rooms', require('./rooms'));       房间注册 / 列表 / 心跳

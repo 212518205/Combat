@@ -73,6 +73,79 @@ npm run smoke
 
 客户端 `BaseUrl` 默认写 `http://127.0.0.1:8080`；局域网联机时改成开发机的内网 IP，例如 `http://192.168.1.10:8080`。
 
+## 实例分配接口（P2）
+
+Node 除了账号，还负责实例目录：谁来起 DS、玩家进哪台、票据怎么签。完整契约与 DS 侧任务见本地 `Docs/Design/P2-Instance-Allocation-Guide.md`。
+
+```
+客户端 POST /instances/enter  ── 202 ──► 每 1s GET /instances/:id（最多 10s）
+                              ── 200 ──► address + port + ticket
+                                          └─ ClientTravel("address:port?ticket=...")
+DS 启动后 POST /instances/register → 每 5s POST /instances/:id/heartbeat
+```
+
+| 方法 | 路径 | 调用方 | 凭证 | 成功 |
+|---|---|---|---|---|
+| POST | `/instances/register` | DS | body `register_key` | `200 {instance_id, sign_key, heartbeat_interval, ticket_ttl}` |
+| POST | `/instances/:id/heartbeat` | DS | — | `200 {ok, action:"none"}` |
+| POST | `/instances/:id/deregister` | DS | body `register_key` | `200 {ok}` |
+| POST | `/instances/enter` | Client | Bearer access_token | `200` 可用 / `202` 等待 |
+| GET | `/instances/:id` | Client | Bearer access_token | `200 {state, address, port, ticket, expires_in}` |
+| GET | `/instances?key=<register_key>` | 调试 | query key | 全目录（不含 sign_key） |
+
+几个容易踩的点：
+
+- `register` 返回 **409 duplicate** 时仍带 `instance_id` 与 `sign_key`，且与原实例相同——DS 按成功处理，不要退出。
+- 心跳拿到 **404** 说明 Node 不认识这台 DS（Node 重启过），DS 应主动退出；看门狗连续 15s 收不到心跳会把实例标 `dead`，此后心跳也是 404。
+- 同一账号重复 `enter` 返回同一个实例（断线重连靠这条），但每次 `GET` 都会重新签票。
+- 票据是 `base64url(payload).base64url(HMAC-SHA1(sign_key, payload))`，payload 形如 `{"sub":4,"inst":"inst_7f3a91","role":"owner","exp":...,"jti":"..."}`，有效期 300s。DS 只验不签。
+- 这些接口**不挂 20 次/分钟限流**：心跳和轮询本来就会超过。
+
+### 让 Node 通知某台机器起 DS
+
+机器列表在 `config/hosts.json`（可用 `HOSTS_FILE` 覆盖）：
+
+```json
+{
+  "max_instances": 1,
+  "hosts": [
+    { "id": "h1", "address": "192.168.1.20", "agent_port": 9100,
+      "mode": "remote", "token": "换一个随机串", "port_range": [7778, 7788] }
+  ]
+}
+```
+
+`mode` 两种：
+
+- `local` —— Node 自己 `spawn` 编辑器进程，需要在 host 里配 `spawn.editor` / `spawn.project`，适合开发机同机调试。
+- `remote` —— Node `POST http://<address>:<agent_port>/provision`，由那台机器上的 agent 起进程。**跨机器就用这个。**
+
+DS 机上起 agent（Node ≥ 18）：
+
+```bash
+cd Server
+npm run agent
+```
+
+agent 配置在 `ds-agent/agent.config.json`（`AGENT_CONFIG` 可覆盖）：编辑器路径、工程路径、端口区间、token、日志目录。接口：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | agent 是否活着、当前起了几台 |
+| POST | `/provision` | `{map, port_range?}`，带 `x-agent-token`，立刻返回 `{port, pid}` |
+| GET | `/children` | 已起进程列表 |
+| POST | `/shutdown` | `{port}` 停掉指定进程 |
+
+**agent 不判断 DS 是否起来**——它只负责把进程拉起并返回。真正算数的是 DS 自己 `register`；`pending` 超过 60s 没注册会被看门狗标 `dead`。
+
+自测（不需要真的 UE）：
+
+```bash
+npm run smoke:instances    # 15+ 项：注册幂等 / enter / 票据验签 / 权限 / 心跳 / 注销
+```
+
+也可以用 `BASE_URL=http://127.0.0.1:8090 npm run smoke:instances` 测另一个端口。
+
 ## 配置
 
 全部在 `src/config.js`，也可用环境变量覆盖：
@@ -82,7 +155,11 @@ npm run smoke
 | `PORT` | `8080` | 监听端口 |
 | `HOST` | `0.0.0.0` | 监听地址（局域网需要 0.0.0.0） |
 | `JWT_SECRET` | `dev-secret-change-me` | **上线必须换** |
-| `DATA_DIR` | `Server/data` | db.json 位置 |
+| `DATA_DIR` | `Server/data` | db.json / instances.json / DS 日志的位置 |
+| `REGISTER_KEY` | `dev-register-key` | DS 注册的部署密钥，**上线必须换** |
+| `HOSTS_FILE` | `Server/config/hosts.json` | DS 机列表 |
+| `HEARTBEAT_MISS_MS` | `15000` | 多久没心跳判死（测试可调短） |
+| `PENDING_TIMEOUT_MS` | `60000` | provision 后多久没注册判死 |
 
 ```powershell
 # PowerShell
@@ -119,11 +196,13 @@ npm start
 `src/app.js` 里已标好挂载点：
 
 ```
-P1  app.use('/rooms', ...)        房间注册 / 列表 / 心跳
+P1  app.use('/account-data', ...)  存档归中央（DS 无状态）
 P2  WebSocket upgrade（index.js）  聊天 / 路牌 / 在线状态
-P3  app.use('/leaderboard', ...)  排行上报 / 查询
-P4  app.use('/friends', ...)      好友关系
+P3  app.use('/leaderboard', ...)   排行上报 / 查询
+P4  app.use('/friends', ...)       好友关系
 ```
+
+实例分配已落地在 `src/instances/`（store / ticket / router / provision / watchdog）与 `ds-agent/`。
 
 数据层保持"只换 `db.js`"的原则：路由层不直接碰文件。
 

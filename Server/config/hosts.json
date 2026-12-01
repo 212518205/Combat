@@ -1,0 +1,19 @@
+{
+  "max_instances": 2,
+  "default_map": "TestPawn",
+  "hosts": [
+    {
+      "id": "h-local",
+      "address": "127.0.0.1",
+      "agent_port": 9100,
+      "mode": "local",
+      "port_range": [7778, 7788],
+      "spawn": {
+        "editor": "E:\\Develop\\UE\\UE_5.6\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+        "project": "E:\\Projects\\UE55\\Kitsune\\Kitsune.uproject",
+        "map_root": "/Game/BluePrints/Maps",
+        "extra_args": ["-log", "-t.MaxFPS=30"]
+      }
+    }
+  ]
+}

@@ -31,4 +31,31 @@ module.exports = {
     windowMs: 60 * 1000,
     max: 20,
   },
+
+  // ---------------- P2 实例分配 ----------------
+  instances: {
+    // DS 注册时用的部署密钥。DS 侧配置里的 RegisterKey 必须与这里一致。
+    registerKey: process.env.REGISTER_KEY || 'dev-register-key',
+
+    // 票据有效期（秒）。DS 只检查 exp，不需要回源。
+    ticketTtlSec: 300,
+
+    // DS 心跳间隔（秒）。注册时下发给 DS。
+    heartbeatIntervalSec: 5,
+
+    // 连续多久没心跳就判死（毫秒）：3 个间隔。测试时可调短。
+    heartbeatMissMs: Number(process.env.HEARTBEAT_MISS_MS || 15 * 1000),
+
+    // provision 下发后多久没注册回来就判死（毫秒）。
+    pendingTimeoutMs: Number(process.env.PENDING_TIMEOUT_MS || 60 * 1000),
+
+    // 客户端轮询建议间隔（毫秒），随 202 一起返回。
+    pollAfterMs: 1000,
+
+    // 没指定地图时用哪张。
+    defaultMap: 'TestPawn',
+
+    // DS 机列表。改这个文件就能加机器，Node 代码不用动。
+    hostsFile: process.env.HOSTS_FILE || path.join(__dirname, '..', 'config', 'hosts.json'),
+  },
 };
