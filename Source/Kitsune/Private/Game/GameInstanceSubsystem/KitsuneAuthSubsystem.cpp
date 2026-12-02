@@ -228,7 +228,7 @@ void UKitsuneAuthSubsystem::SendJsonRequest(const FString& Path, const FString& 
 			{
 				FString Err;
 				Json->TryGetStringField(TEXT("error"), Err);
-				Complete(false, nullptr, Err.IsEmpty() ? FString::Printf(TEXT("http_%d"), Code) : Err);
+				Complete(false, Json, Err.IsEmpty() ? FString::Printf(TEXT("http_%d"), Code) : Err);
 				return;
 			}
 

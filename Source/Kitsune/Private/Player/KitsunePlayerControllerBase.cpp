@@ -5,6 +5,7 @@
 #include "Characters/KitsuneCharacter.h"
 #include "Game/KitsunePlayerState.h"
 #include "Game/GameInstanceSubsystem/KitsuneAuthSubsystem.h"
+#include "Game/GameInstanceSubsystem/KitsuneSessionSubsystem.h"
 #include "GameFramework/GameModeBase.h"
 #include "Input/KitsuneInputConfig.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
@@ -32,8 +33,17 @@ void AKitsunePlayerControllerBase::OnRep_Pawn()
 	OnControlledPawnChanged();
 }
 
+void AKitsunePlayerControllerBase::ClientReturnToMainMenuWithTextReason_Implementation(const FText& Reason)
+{
+	if (UKitsuneSessionSubsystem* S = UKitsuneSessionSubsystem::Get(this))
+	{
+		S->NotifyServerRejected(Reason.ToString());   // missing_ticket / bad_signature / ...
+	}
+	Super::ClientReturnToMainMenuWithTextReason_Implementation(Reason);
+}
+
 void AKitsunePlayerControllerBase::TravelToLevel_Implementation(const FString& LevelName,
-	TSubclassOf<AGameModeBase> GameModeClass, const bool bSeamless, const bool bListen)
+                                                                TSubclassOf<AGameModeBase> GameModeClass, const bool bSeamless, const bool bListen)
 {
 	UWorld* World = GetWorld();
 	if (!World || LevelName.IsEmpty())return;

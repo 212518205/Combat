@@ -18,6 +18,7 @@ class KITSUNE_API AKitsunePlayerControllerBase : public APlayerController
 	
 public:
 	virtual void OnRep_Pawn() override;
+	virtual void ClientReturnToMainMenuWithTextReason_Implementation(const FText& ReturnReason) override;
 protected:
 	UFUNCTION(Server, Reliable, BlueprintCallable)
 	void TravelToLevel(const FString& LevelName,
