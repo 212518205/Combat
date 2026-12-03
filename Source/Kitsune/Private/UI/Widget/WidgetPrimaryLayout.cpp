@@ -1,7 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "UI/Widget/WidgetPrimaryLayout.h"
+﻿#include "UI/Widget/WidgetPrimaryLayout.h"
 
 #include "CommonActivatableWidget.h"
 #include "FunctionLibrary/KitsuneFunctionLibrary.h"
@@ -14,6 +11,8 @@
 void UWidgetPrimaryLayout::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+	
+	
 }
 
 void UWidgetPrimaryLayout::RegisterWidgetStack(UPARAM(meta = (Categories = "UI.WidgetStack")) FGameplayTag InTag,

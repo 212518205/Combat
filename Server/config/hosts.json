@@ -1,6 +1,6 @@
 {
   "max_instances": 2,
-  "default_map": "TestPawn",
+  "default_map": "Demo_Geunjeongjeon",
   "hosts": [
     {
       "id": "h-local",
@@ -11,7 +11,7 @@
       "spawn": {
         "editor": "E:\\Develop\\UE\\UE_5.6\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
         "project": "E:\\Projects\\UE55\\Kitsune\\Kitsune.uproject",
-        "map_root": "/Game/BluePrints/Maps",
+        "map_root": "/Game/GeunjeongjeonComplex/Map",
         "extra_args": ["-log", "-t.MaxFPS=30"]
       }
     }

@@ -85,7 +85,7 @@ async function main() {
     port: FAKE_DS_PORT,
     address: '127.0.0.1',
     capacity: 4,
-    map: 'TestPawn',
+    map: 'Demo_Geunjeongjeon',
     build: 'smoke',
   };
   const reg = await call('POST', '/instances/register', { body: regBody });
@@ -111,7 +111,7 @@ async function main() {
 
   // ---- 客户端 enter
   const a = await loginOrRegister('smoke-instances@example.com', 'SmokeA');
-  const enter = await call('POST', '/instances/enter', { token: a.token, body: { map: 'TestPawn' } });
+  const enter = await call('POST', '/instances/enter', { token: a.token, body: { map: 'Demo_Geunjeongjeon' } });
 
   let instanceId = enter.data && enter.data.instance_id;
   let finalState = enter;

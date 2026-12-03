@@ -6,6 +6,8 @@
 #include "KitsuneHUD.generated.h"
 
 
+class UWidgetPrimaryLayout;
+
 USTRUCT(BlueprintType)
 struct FKitsuneInitialWidgetConfig
 {
@@ -33,9 +35,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	
-	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
 	FKitsuneInitialWidgetConfig WidgetConfig;
 
-
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UWidgetPrimaryLayout> PrimaryLayoutClass;
 };

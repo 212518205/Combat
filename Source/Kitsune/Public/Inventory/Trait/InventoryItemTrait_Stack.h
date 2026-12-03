@@ -10,7 +10,7 @@
 /**
  * 
  */
-UCLASS()
+UCLASS(meta = (DisplayName = "堆叠"))
 class KITSUNE_API UInventoryItemTrait_Stack : public UInventoryItemTrait
 {
 	GENERATED_BODY()

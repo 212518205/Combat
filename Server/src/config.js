@@ -53,7 +53,7 @@ module.exports = {
     pollAfterMs: 1000,
 
     // 没指定地图时用哪张。
-    defaultMap: 'TestPawn',
+    defaultMap: 'Demo_Geunjeongjeon',
 
     // DS 机列表。改这个文件就能加机器，Node 代码不用动。
     hostsFile: process.env.HOSTS_FILE || path.join(__dirname, '..', 'config', 'hosts.json'),

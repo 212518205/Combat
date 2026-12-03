@@ -29,6 +29,7 @@ public class Kitsune : ModuleRules
 		{
 			"HTTP",
 			"Json",
+			"CommonUI",
 		});
 
 		// Uncomment if you are using Slate UI

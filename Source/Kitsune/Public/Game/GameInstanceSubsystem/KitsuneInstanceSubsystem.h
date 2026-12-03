@@ -59,5 +59,8 @@ protected:
 	int32   Port = 0;
 	int32   TicketTtl = 300;
 	float   HeartbeatInterval = 5.f;
+	// @BC 最后一次心跳成功的时间（FPlatformTime::Seconds）。判「连续失败」用时间差，
+	// 不用计数器：请求是异步的，成功/失败回调可能乱序，计数会错。
+	double  LastHeartbeatOkTime = 0.0;
 	FTSTicker::FDelegateHandle HeartbeatHandle;
 };

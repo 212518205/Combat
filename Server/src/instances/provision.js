@@ -23,6 +23,9 @@ function logDir() {
 }
 
 function mapUrl(map, host) {
+  // 允许直接写完整包路径（如 /Game/GeunjeongjeonComplex/Map/Demo_Geunjeongjeon），
+  // 否则按 map_root + map 拼。地图不在 BluePrints/Maps 下时用前者。
+  if (String(map).startsWith('/')) return String(map);
   const root = (host.spawn && host.spawn.map_root) || '/Game/BluePrints/Maps';
   return `${root.replace(/\/+$/, '')}/${map}`;
 }
@@ -97,7 +100,7 @@ async function provisionRemote(host, map) {
 /**
  * @param {object} opts
  * @param {object} opts.host      hosts.json 里的一条
- * @param {string} opts.map       地图短名，如 TestPawn
+ * @param {string} opts.map       地图短名，如 Demo_Geunjeongjeon
  * @param {Set<number>} [opts.usedPorts] 该地址上已知被占用的端口
  */
 async function provision({ host, map, usedPorts }) {

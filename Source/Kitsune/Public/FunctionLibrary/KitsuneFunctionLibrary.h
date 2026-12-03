@@ -54,4 +54,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "FunctionLibrary")
 	static bool IsHostileToActor(AActor* QueryActor, AActor* TargetActor);
 
+	/*** `@BC`   描述: HTTP/网络错误码 → 玩家文案。全项目唯一一处中文错误映射，显示前调这里   `BC@` ***/
+	UFUNCTION(BlueprintPure, Category = "Kitsune|Net")
+	static FString ErrorToUser(const FString& Error);
+
 };

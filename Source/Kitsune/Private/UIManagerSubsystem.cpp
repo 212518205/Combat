@@ -35,19 +35,26 @@ bool UUIManagerSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 	return UIManagerClasses.IsEmpty();
 }
 
-void UUIManagerSubsystem::OnWorldChangedCleanup(const UWorld* NewWorld)
+void UUIManagerSubsystem::OnWorldChangedCleanup(const UWorld* NewWorld) const
 {
-	if (RegisteredPrimaryLayout
-		&& (!IsValid(RegisteredPrimaryLayout) || RegisteredPrimaryLayout->GetWorld() != NewWorld))
+	if (!RegisteredPrimaryLayout)
 	{
-		RegisteredPrimaryLayout = nullptr;
+		return;
 	}
-
+	RegisteredPrimaryLayout->ClearWidgetStackByTag(KitsuneGameplayTags::UI_WidgetStack_FrontendStack);
+	RegisteredPrimaryLayout->ClearWidgetStackByTag(KitsuneGameplayTags::UI_WidgetStack_HudStack);
+	RegisteredPrimaryLayout->ClearWidgetStackByTag(KitsuneGameplayTags::UI_WidgetStack_GameMenu);
+	RegisteredPrimaryLayout->ClearWidgetStackByTag(KitsuneGameplayTags::UI_WidgetStack_ModalStack);
 }
 
 void UUIManagerSubsystem::RegisterPrimaryLayoutWidget(UWidgetPrimaryLayout* InPrimaryLayout)
 {
-	check(InPrimaryLayout);
+	if (!InPrimaryLayout)return;
+	if (RegisteredPrimaryLayout)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[UI] 重复注册PrimaryLayout"));
+		return;
+	}
 	RegisteredPrimaryLayout = InPrimaryLayout;
 }
 
@@ -61,34 +68,23 @@ void UUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidge
 	TSoftClassPtr<UWidgetActivatableBase> WidgetClass =
 		UKitsuneWidgetFunctionLibrary::GetScreenSoftWidgetClassByTag(InWidgetTag);
 	UAssetManager::Get().GetStreamableManager().RequestAsyncLoad(WidgetClass.ToSoftObjectPath(),
-	                                                             FStreamableDelegate::CreateLambda(
-		                                                             [this, InWidgetStackTag, AsyncPushCallback,
-			                                                             WidgetClass]()
-		                                                             {
-			                                                             UClass* LoadedWidgetClass = WidgetClass.Get();
-			                                                             check(LoadedWidgetClass &&
-				                                                             RegisteredPrimaryLayout);
-			                                                             UKitsuneActivatableWidgetStack*
-				                                                             FoundWidgetStack = RegisteredPrimaryLayout
-				                                                             ->FindWidgetStackByTag(InWidgetStackTag);
+	    FStreamableDelegate::CreateLambda([this, InWidgetStackTag, AsyncPushCallback, InWidgetTag, WidgetClass]()
+		      {
+			       UClass* LoadedWidgetClass = WidgetClass.Get();
+			       check(LoadedWidgetClass && RegisteredPrimaryLayout);
+			       UKitsuneActivatableWidgetStack* FoundWidgetStack = RegisteredPrimaryLayout->FindWidgetStackByTag(InWidgetStackTag);
 
-			                                                             UWidgetActivatableBase* CreatedWidget =
-				                                                             FoundWidgetStack->AddWidget<
-					                                                             UWidgetActivatableBase>(
-					                                                             LoadedWidgetClass,
-					                                                             [AsyncPushCallback](
-					                                                             UWidgetActivatableBase&
-					                                                             CreatedWidgetInstance)
-					                                                             {
-						                                                             AsyncPushCallback(
-							                                                             EAsyncPushWidgetState::OnCreatedBeforePush,
-							                                                             &CreatedWidgetInstance);
-					                                                             });
-			                                                             RegisteredPrimaryLayout->UpdateInteractState();
-			                                                             AsyncPushCallback(
-				                                                             EAsyncPushWidgetState::AfterPush,
-				                                                             CreatedWidget);
-		                                                             })
+			       UWidgetActivatableBase* CreatedWidget = FoundWidgetStack->AddWidget<UWidgetActivatableBase>(
+			            LoadedWidgetClass,
+			            [AsyncPushCallback](UWidgetActivatableBase& CreatedWidgetInstance)
+			            {
+			                AsyncPushCallback(EAsyncPushWidgetState::OnCreatedBeforePush, &CreatedWidgetInstance);
+			            });
+			       RegisteredPrimaryLayout->UpdateInteractState();
+			       AsyncPushCallback(
+			        EAsyncPushWidgetState::AfterPush,
+			        CreatedWidget);
+		       })
 	);
 }
 

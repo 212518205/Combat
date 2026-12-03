@@ -3,21 +3,8 @@
 #include "Game/GameInstanceSubsystem/KitsuneAuthSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 
-namespace
-{
-	FString GetErrorText(const FString& Reason)
-	{
-		if (Reason == TEXT("capacity_full"))
-		{
-			return TEXT("服务器已满，请稍后重试");
-		}
-		if (Reason == TEXT("account_banned"))
-		{
-			return TEXT("账号已被封禁");
-		}
-		return TEXT("网络异常，请稍后重试");
-	}
-}
+// @BC 这里不再做中文映射：LastError / 委托里传的都是原始 code，
+// 显示前由蓝图表调 UKitsuneFunctionLibrary::ErrorToUser。
 
 void UKitsuneSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -69,7 +56,7 @@ void UKitsuneSessionSubsystem::EnterWorld()
 		return;
 	}
 
-	Phase = EPhase::Entering;
+	SetPhase(EPhase::Entering);
 
 	TWeakObjectPtr<UKitsuneSessionSubsystem> WeakThis(this);
 	Auth->SendJsonRequest(TEXT("/instances/enter"), TEXT("POST"), TSharedPtr<FJsonObject>(),
@@ -78,7 +65,7 @@ void UKitsuneSessionSubsystem::EnterWorld()
 	                      		UKitsuneSessionSubsystem* Self = WeakThis.Get(); 
 		                      if (!Self)
 		                      {
-			                      Self->Finish(false, TEXT("network_error"));
+			                      // @BC 对象已销毁，没有能通知的人，直接结束
 			                      return;
 		                      }
 		                      if (!bOk || !Json.IsValid())
@@ -97,7 +84,7 @@ void UKitsuneSessionSubsystem::EnterWorld()
 				                      return;
 			                      }
 
-			                      Self->Phase = EPhase::Polling;
+			                      Self->SetPhase(EPhase::Polling);
 			                      Self->PollAttempts = 0;
 			                      Self->bPollInFlight = false;
 			                      Self->TickerHandle = FTSTicker::GetCoreTicker().AddTicker(
@@ -123,17 +110,23 @@ void UKitsuneSessionSubsystem::EnterWorld()
 	                      });
 }
 
+void UKitsuneSessionSubsystem::SetPhase(const EPhase& InPhase)
+{
+	Phase = InPhase;
+	OnSessionPhaseChanged.Broadcast(Phase);
+}
+
 void UKitsuneSessionSubsystem::Finish(const bool bOK, const FString& Reason)
 {
 	StopTicker();
 
-	Phase = EPhase::Idle;
+	SetPhase(EPhase::Idle);
 	bPollInFlight = false;
-	LastError = bOK ? FString() : GetErrorText(Reason);
+	LastError = bOK ? FString() : Reason;
 
 	if (!bOK)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[session] 进入失败：%s —— %s"), *Reason, *LastError);
+		UE_LOG(LogTemp, Warning, TEXT("[session] 进入失败: %s"), *Reason);
 	}
 
 	OnEnterWorldResult.Broadcast(bOK, LastError);
@@ -215,7 +208,7 @@ void UKitsuneSessionSubsystem::TravelTo(const FString& Address, const int32 Port
 		return;
 	}
 
-	Phase = EPhase::Traveling;
+	SetPhase(EPhase::Traveling);
 	ClearLastError();
 
 	UE_LOG(LogTemp, Log, TEXT("[session] ClientTravel %s:%d"), *Address, Port);
@@ -228,7 +221,7 @@ void UKitsuneSessionSubsystem::TravelTo(const FString& Address, const int32 Port
 		                                     if (UKitsuneSessionSubsystem* Self = WeakThis.Get();
 			                                     Self && Self->Phase == EPhase::Traveling)
 		                                     {
-			                                     Self->Finish(false, TEXT("network_error"));
+			                                     Self->Finish(false, TEXT("travel_timeout"));
 		                                     }
 		                                     return false;
 	                                     });
@@ -239,7 +232,7 @@ void UKitsuneSessionSubsystem::ResetOnNewWorld(UWorld* LoadedWorld)
 	if (Phase != EPhase::Traveling) return;
 
 	StopTicker();
-	Phase = EPhase::Idle;
+	SetPhase(EPhase::Idle);
 
 	UE_LOG(LogTemp, Log, TEXT("[session] 换图完成: %s"),
 	       LoadedWorld ? *LoadedWorld->GetName() : TEXT("null"));

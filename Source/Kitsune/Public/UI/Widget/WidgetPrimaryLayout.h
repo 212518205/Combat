@@ -37,6 +37,10 @@ public:
 	
 	UCommonActivatableWidget* GetTopWidget() const;
 	void UpdateInteractState() const;	
+	
+protected:
+	
+	
 private:
 	UPROPERTY(Transient)
 	TMap<FGameplayTag, UKitsuneActivatableWidgetStack*> GameplayTagToStackMap;

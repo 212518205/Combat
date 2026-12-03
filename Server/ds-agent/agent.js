@@ -58,7 +58,7 @@ async function pickPort(preferred) {
 
 function mapUrl(map) {
   const root = (config.map_root || '/Game/BluePrints/Maps').replace(/\/+$/, '');
-  return `${root}/${map || 'TestPawn'}`;
+  return `${root}/${map || 'Demo_Geunjeongjeon'}`;
 }
 
 function startDs(port, map) {
@@ -168,7 +168,7 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const result = startDs(port, body.map);
-      console.log(`[agent] provision map=${body.map || 'TestPawn'} port=${port} pid=${result.pid}`);
+      console.log(`[agent] provision map=${body.map || 'Demo_Geunjeongjeon'} port=${port} pid=${result.pid}`);
       return send(res, 200, result);
     } catch (err) {
       console.error(`[agent] spawn 失败：${err.message}`);

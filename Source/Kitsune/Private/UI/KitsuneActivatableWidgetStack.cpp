@@ -16,10 +16,34 @@ void UKitsuneActivatableWidgetStack::PopWidget()
 
 void UKitsuneActivatableWidgetStack::ClearStack()
 {
-	/*** TODO: 只是SwitchWidgetIndex，暂时没看是否是移除 以及重新AddWidget是否会出现错误... [2026年7月31日 15:44:28 来自`@BC@`] ***/
-	
-	ClearWidgets();
-	
+	if (!MySwitcher)
+	{
+		WidgetList.Reset();
+		DisplayedWidget = nullptr;
+		return;
+	}
+
+	SetSwitcherIndex(0, /*bInstantTransition=*/true);
+
+	int32 Guard = 0;
+	while (GetNumWidgets() > 0 && Guard++ < 64)
+	{
+		UCommonActivatableWidget* First = GetWidgetList()[0];
+		if (!First)
+		{
+			break;
+		}
+
+		const int32 Before = GetNumWidgets();
+		RemoveWidget(*First);
+		if (GetNumWidgets() >= Before)
+		{
+			break;  
+		}
+	}
+
+	WidgetList.Reset();
+	DisplayedWidget = nullptr;
 }
 
 void UKitsuneActivatableWidgetStack::OnWidgetAddedToList(UCommonActivatableWidget& AddedWidget)

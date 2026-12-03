@@ -29,7 +29,7 @@ public:
 	static UUIManagerSubsystem* GetUIManager(const UObject* WorldContextObject);
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 
-	void OnWorldChangedCleanup(const UWorld* NewWorld);
+	void OnWorldChangedCleanup(const UWorld* NewWorld) const;
 
 	UWidgetPrimaryLayout* GetRegisteredPrimaryLayout() const { return RegisteredPrimaryLayout; }
 

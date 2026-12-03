@@ -98,13 +98,27 @@ void UKitsuneInstanceSubsystem::RegisterToControlPlane()
             }
 
             Self->State = EState::Ready;
+            // @BC 注册成功即算一次成功，给启动留一个完整窗口
+            Self->LastHeartbeatOkTime = FPlatformTime::Seconds();
             UE_LOG(LogTemp, Log, TEXT("[instances] register ok %s port=%d"), *Self->InstanceID, Self->Port);
 
             Self->HeartbeatHandle = FTSTicker::GetCoreTicker().AddTicker(
                 TEXT("KitsuneInstanceHeartbeat"), Self->HeartbeatInterval,
                 [WeakThis](float)
                 {
-                    if (UKitsuneInstanceSubsystem* H = WeakThis.Get()) H->SendHeartbeat();
+                    UKitsuneInstanceSubsystem* H = WeakThis.Get();
+                    if (!H) return false;
+
+                    // @BC 连续 3 个间隔没有任何一次成功（连不上 / 超时 / 非 200 都算失败）→ 主动退出。
+                    // 用时间差而不是计数器：心跳异步，成功/失败回调可能乱序，计数会不准。
+                    const double Elapsed = FPlatformTime::Seconds() - H->LastHeartbeatOkTime;
+                    if (Elapsed > FMath::Max(H->HeartbeatInterval, 1.f) * 3.0)
+                    {
+                        H->Fail(TEXT("heartbeat_lost"));
+                        return false;
+                    }
+
+                    H->SendHeartbeat();
                     return true; 
                 });
         });
@@ -151,7 +165,11 @@ void UKitsuneInstanceSubsystem::SendHeartbeat()
 			if (Code != 200)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[instances] 心跳返回 %d"), Code);
+				return;
 			}
+
+			// @BC 只有 200 才算心跳成功；失败不计数，由 ticker 判「多久没成功」
+			Self->LastHeartbeatOkTime = FPlatformTime::Seconds();
 		});
 
 	Req->ProcessRequest();
