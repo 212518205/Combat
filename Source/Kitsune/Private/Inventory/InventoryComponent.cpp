@@ -74,14 +74,17 @@ UInventoryComponent::UInventoryComponent()
 void UInventoryComponent::PostInitProperties()
 {
 	Super::PostInitProperties();
+	
+	if (!HasAnyFlags(RF_ClassDefaultObject))
+	{
+		InventoryItems.Owner = this;
+	}
 }
 
 void UInventoryComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	InventoryItems.Owner = this;
-
 	if (GetOwner() && GetOwner()->HasAuthority() && UnlockedByCategory.Num() == 0)
 	{
 		const FCategoryInfoGroup InfoGroup = UKitsuneWidgetFunctionLibrary::GetCategoryNameByModuleTag(

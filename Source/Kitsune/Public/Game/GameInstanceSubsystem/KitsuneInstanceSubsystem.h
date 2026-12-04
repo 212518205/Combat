@@ -41,12 +41,13 @@ public:
 	virtual void Deinitialize() override;
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	
+	void RegisterToControlPlane();
+	
 	bool IsReady() const { return State == EState::Ready; }
 	FString GetSignKey() const { return SignKey; }
 	FString GetInstanceID() const { return InstanceID; }
 	
 protected:
-	void RegisterToControlPlane();
 	void SendHeartbeat();
 	void Fail(const FString& Reason);
 	static int32 ResolvePort();

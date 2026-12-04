@@ -43,8 +43,11 @@ module.exports = {
     // DS 心跳间隔（秒）。注册时下发给 DS。
     heartbeatIntervalSec: 5,
 
-    // 连续多久没心跳就判死（毫秒）：3 个间隔。测试时可调短。
-    heartbeatMissMs: Number(process.env.HEARTBEAT_MISS_MS || 15 * 1000),
+    // 连续多久没心跳就判死（毫秒）。
+    // 不用「3 个间隔」：DS 的心跳发在游戏线程上（FTSTicker），启动期第 0 帧
+    // 和资产流送都可能一卡十几秒，15s 会误杀正在启动的 DS。60s 是给卡帧留的余量，
+    // 不是根因修复——真正的修法是 DS 在「世界就绪」之后才注册。
+    heartbeatMissMs: Number(process.env.HEARTBEAT_MISS_MS || 60 * 1000),
 
     // provision 下发后多久没注册回来就判死（毫秒）。
     pendingTimeoutMs: Number(process.env.PENDING_TIMEOUT_MS || 60 * 1000),

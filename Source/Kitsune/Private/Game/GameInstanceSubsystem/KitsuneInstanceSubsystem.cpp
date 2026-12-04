@@ -17,8 +17,6 @@ UKitsuneInstanceSubsystem* UKitsuneInstanceSubsystem::Get(const UObject* WorldCo
 void UKitsuneInstanceSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	
-	RegisterToControlPlane();
 }
 
 bool UKitsuneInstanceSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -42,6 +40,8 @@ void UKitsuneInstanceSubsystem::Deinitialize()
 
 void UKitsuneInstanceSubsystem::RegisterToControlPlane()
 {  
+	if (State != EState::Idle)return;
+	
 	const UKitsuneServerSettings* S = GetDefault<UKitsuneServerSettings>();
 	Port = ResolvePort();
     State = EState::Registering;

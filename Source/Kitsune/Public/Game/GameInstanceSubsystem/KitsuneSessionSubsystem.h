@@ -67,5 +67,5 @@ protected:
 
 	static constexpr float PollIntervalSec = 1.f;
 	static constexpr int32 MaxPollAttempts = 20;
-	static constexpr float TravelTimeoutSec = 10.f;
+	static constexpr float TravelTimeoutSec = 20.f;
 };

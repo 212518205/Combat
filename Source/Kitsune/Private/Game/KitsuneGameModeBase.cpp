@@ -11,6 +11,11 @@
 void AKitsuneGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (UKitsuneInstanceSubsystem* InstanceSubsystem = UKitsuneInstanceSubsystem::Get(this))
+	{
+		InstanceSubsystem->RegisterToControlPlane();
+	}
 	
 	if (!HasAuthority() || FactionPreset.IsNull()) return;
 
