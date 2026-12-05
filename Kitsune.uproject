@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.6",
+	"EngineAssociation": "{B00143BB-49F4-BD3D-0CD5-619BE5A868B0}",
 	"Category": "",
 	"Description": "",
 	"Modules": [
@@ -41,11 +41,6 @@
 			"Name": "SwitchLanguage",
 			"Enabled": true,
 			"MarketplaceURL": "com.epicgames.launcher://ue/marketplace/product/f6a1236f673345299f7fb888da78a2ba"
-		},
-		{
-			"Name": "FlatNodes",
-			"Enabled": true,
-			"MarketplaceURL": "com.epicgames.launcher://ue/marketplace/content/b719437f3fb54c259b34227363df8cab"
 		},
 		{
 			"Name": "MotionWarping",

@@ -9,10 +9,10 @@
       "mode": "local",
       "port_range": [7778, 7788],
       "spawn": {
-        "editor": "E:\\Develop\\UE\\UE_5.6\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+        "editor": "E:\\Develop\\UE\\UE56SRC\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
         "project": "E:\\Projects\\UE55\\Kitsune\\Kitsune.uproject",
         "map_root": "/Game/GeunjeongjeonComplex/Map",
-        "extra_args": ["-log", "-t.MaxFPS=30"]
+        "extra_args": ["-log", "-t.MaxFPS=30", "-stdout"]
       }
     }
   ]
