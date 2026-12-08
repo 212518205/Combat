@@ -56,12 +56,39 @@ UAttributeSet* ACharacterBase::GetAttributeSet() const
 	return AttributeSet;
 }
 
-void ACharacterBase::SetCharacterProperties(const FCharacterProperties& CharacterProperties) const
+void ACharacterBase::SetCharacterProperties(const FCharacterProperties& CharacterProperties)
 {
 	UCharacterMovementComponent* MovementComp = GetCharacterMovement();
-	MovementComp->bOrientRotationToMovement = CharacterProperties.bOrientRotationToMovement;
+	if (!MovementComp)
+	{
+		return;
+	}
+
+	// 三个开关互斥：PhysicsRotation 里 bOrientRotationToMovement 优先且会静默屏蔽
+	// bUseControllerDesiredRotation，所以先全部关掉，再按枚举打开唯一的那一个。
+	MovementComp->bOrientRotationToMovement = false;
+	MovementComp->bUseControllerDesiredRotation = false;
+	bUseControllerRotationYaw = false;
+
+	switch (CharacterProperties.RotationMode)
+	{
+	case EKitsuneRotationMode::OrientToMovement:
+		MovementComp->bOrientRotationToMovement = true;
+		break;
+
+	case EKitsuneRotationMode::OrientToController:
+		// PhysicsRotation 读 Controller->GetDesiredRotation()，需要 Controller 存在
+		MovementComp->bUseControllerDesiredRotation = true;
+		break;
+
+	case EKitsuneRotationMode::OrientToControllerHard:
+		// 走 APawn::FaceRotation，把 Yaw 瞬时对齐控制朝向
+		bUseControllerRotationYaw = true;
+		break;
+	}
+
 	MovementComp->MaxWalkSpeed = CharacterProperties.MaxWalkSpeed;
-	MovementComp->bUseControllerDesiredRotation = CharacterProperties.bUseControllerDesiredRotation;
+	MovementComp->RotationRate = FRotator(0.f, CharacterProperties.RotationRateYaw, 0.f);
 }
 
 void ACharacterBase::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const

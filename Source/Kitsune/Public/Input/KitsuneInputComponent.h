@@ -19,6 +19,11 @@ public:
 	template <class UserObject, typename CallBackFunc>
 	void BindAbilityInputAction(UKitsuneInputConfig* InputConfig, UserObject* ObjectContext,
 	                            CallBackFunc CallBackPressed, CallBackFunc CallBackReleased);
+	
+	template <class UserObject, typename CallBackFunc>
+	void BindUIInputAction(UKitsuneInputConfig* InputConfig, UserObject* ObjectContext,
+	                            CallBackFunc CallBackComplete);
+	
 	template <class UserObject>
 	void BindNativeInputAction(UKitsuneInputConfig* InputConfig, const FGameplayTag& InputTag,
 	                                              const ETriggerEvent TriggerEvent, UserObject* ObjectContext,
@@ -41,6 +46,21 @@ void UKitsuneInputComponent::BindAbilityInputAction(UKitsuneInputConfig* InputCo
 		if (CallBackReleased)
 		{
 			BindAction(InputAction, ETriggerEvent::Completed, ObjectContext, CallBackReleased, InputTag);
+		}
+	}
+}
+
+template <class UserObject, typename CallBackFunc>
+void UKitsuneInputComponent::BindUIInputAction(UKitsuneInputConfig* InputConfig, UserObject* ObjectContext,
+	CallBackFunc CallBackComplete)
+{
+	check(InputConfig);
+
+	for (auto& [InputAction, InputTag] : InputConfig->UIInputActions)
+	{
+		if (CallBackComplete)
+		{
+			BindAction(InputAction, ETriggerEvent::Completed, ObjectContext, CallBackComplete, InputTag);
 		}
 	}
 }

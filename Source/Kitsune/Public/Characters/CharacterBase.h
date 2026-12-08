@@ -53,7 +53,8 @@ public:
 	
 	UAttributeSet* GetAttributeSet() const;
 	
-	void SetCharacterProperties(const FCharacterProperties& CharacterProperties) const;
+	/*** 移动参数（朝向模式/移速/转向速度）不是复制属性，必须两端各自应用一次 ***/
+	void SetCharacterProperties(const FCharacterProperties& CharacterProperties);
 	UDataAssetStartDataBase* GetInitialInfoData() const { return InitialInfoData; }
 
 protected:	

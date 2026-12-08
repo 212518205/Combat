@@ -6,12 +6,6 @@
 #include "UIManagerSubsystem.h"
 #include "Game/GameInstanceSubsystem/KitsuneSaveSubsystem.h"
 
-FGameInstancePIEResult UKitsuneGameInstance::InitializeForPlayInEditor(int32 PIEInstanceIndex,
-                                                                       const FGameInstancePIEParameters& Params)
-{
-	return Super::InitializeForPlayInEditor(PIEInstanceIndex, Params);
-}
-
 void UKitsuneGameInstance::OnWorldChanged(UWorld* OldWorld, UWorld* NewWorld)
 {
 	Super::OnWorldChanged(OldWorld, NewWorld);

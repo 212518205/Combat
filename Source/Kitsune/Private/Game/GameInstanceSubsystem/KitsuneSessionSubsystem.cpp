@@ -3,9 +3,6 @@
 #include "Game/GameInstanceSubsystem/KitsuneAuthSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 
-// @BC 这里不再做中文映射：LastError / 委托里传的都是原始 code，
-// 显示前由蓝图表调 UKitsuneFunctionLibrary::ErrorToUser。
-
 void UKitsuneSessionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -157,7 +154,7 @@ void UKitsuneSessionSubsystem::PollOnce()
                       (const bool bOk, const TSharedPtr<FJsonObject>& Json, const FString& Error)
 	                      {
 		                      UKitsuneSessionSubsystem* Self = WeakThis.Get();
-	                      	if (!Self) return;
+	                      	  if (!Self) return;
 			Self->bPollInFlight = false;   
 		                      if (!Self || Self->Phase != EPhase::Polling)
 		                      {

@@ -15,6 +15,10 @@ void UKitsuneAbilitySystemComponent::OnAbilityInputPressed(const FGameplayTag& I
 
 		if (AbilitySpec.IsActive())
 		{
+			if (AbilitySpec.Ability->bReplicateInputDirectly && !IsOwnerActorAuthoritative())
+			{
+				ServerSetInputPressed(AbilitySpec.Handle);
+			}
 			AbilitySpecInputPressed(AbilitySpec);
 		}
 		else
@@ -34,6 +38,10 @@ void UKitsuneAbilitySystemComponent::OnAbilityInputReleased(const FGameplayTag& 
 		
 		if (Spec.IsActive())
 		{
+			if (Spec.Ability->bReplicateInputDirectly && !IsOwnerActorAuthoritative())
+			{
+				ServerSetInputReleased(Spec.Handle);
+			}
 			AbilitySpecInputReleased(Spec);
 		}
 	}

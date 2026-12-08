@@ -9,7 +9,6 @@
 #include "GameplayTag/KitsuneGameplayTag.h"
 #include "Input/CommonUIActionRouterBase.h"
 #include "Input/KitsuneInputComponent.h"
-#include "UI/Widget/WidgetPrimaryLayout.h"
 #include "Component/Interaction/InteractionComponent.h"
 #include "Inventory/InventoryItemInstance.h"
 
@@ -28,6 +27,9 @@ void AKitsunePlayerController::SetupInputComponent()
 
 	KitsuneInputComponent->BindAbilityInputAction(InputConfig, this,
 	                                              &ThisClass::AbilityInputPressed, &ThisClass::AbilityInputReleased);
+	
+	KitsuneInputComponent->BindUIInputAction(InputConfig, this,
+										&ThisClass::UIInputComplete);
 
 	KitsuneInputComponent->BindNativeInputAction(InputConfig, KitsuneGameplayTags::InputTag_Move,
 	                                        ETriggerEvent::Triggered, this, &ThisClass::Move);
@@ -51,11 +53,6 @@ void AKitsunePlayerController::OnControlledPawnChanged()
 UKitsuneInputConfig* AKitsunePlayerController::GetInputConfig()
 {
 	return InputConfig;
-}
-
-UCommonActivatableWidget* AKitsunePlayerController::GetCurrentTopWidget() const
-{
-	return UUIManagerSubsystem::GetUIManager(GetWorld())->GetRegisteredPrimaryLayout()->GetTopWidget();
 }
 
 UInventoryItemInstance* AKitsunePlayerController::GetSelectedInteractableItemInstance() const
@@ -118,6 +115,22 @@ void AKitsunePlayerController::AbilityInputPressed(const FGameplayTag TriggeredT
 
 void AKitsunePlayerController::AbilityInputReleased(const FGameplayTag TriggeredTag)
 {
+	if (UKitsuneAbilitySystemComponent* ASC = GetKitsuneASCFromPawn())
+	{
+		ASC->OnAbilityInputReleased(TriggeredTag);
+	}
+}
+
+void AKitsunePlayerController::UIInputComplete(const FGameplayTag CompleteTag)
+{
+	if (UUIManagerSubsystem* UIManager = UUIManagerSubsystem::GetUIManager(this))
+	{
+		if (const FKitsuneUIInputHotKey* Found = UIHotKeys.FindByPredicate(
+			[CompleteTag](const FKitsuneUIInputHotKey& Entry){return Entry.InputTag == CompleteTag;}))
+		{
+			UIManager->OnUIInputComplete(Found->StackTag, Found->WidgetTag);
+		}
+	}
 }
 
 void AKitsunePlayerController::ToggleMouseMode(const FInputActionValue& InputActionValue)

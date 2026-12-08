@@ -15,7 +15,6 @@ class KITSUNE_API UKitsuneGameInstance : public UGameInstance
 	GENERATED_BODY()
 	
 public:
-	virtual FGameInstancePIEResult InitializeForPlayInEditor(int32 PIEInstanceIndex, const FGameInstancePIEParameters& Params) override;
 	virtual void OnWorldChanged(UWorld* OldWorld, UWorld* NewWorld) override;
 	
 	

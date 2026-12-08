@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "KitsunePlayerControllerBase.h"
 #include "GameFramework/PlayerController.h"
+#include "Input/KitsuneInputConfig.h"
 #include "KitsunePlayerController.generated.h"
 
 class UInventoryItemInstance;
@@ -31,10 +32,7 @@ protected:
 	virtual void OnControlledPawnChanged() override;
 	virtual UKitsuneInputConfig* GetInputConfig() override;
 
-	/***  UI接口   `BC@` ***/
-	UFUNCTION(BlueprintCallable, Category = "UI")
-	UCommonActivatableWidget* GetCurrentTopWidget() const;
-	
+	/***  UI接口   `BC@` ***/	
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	UInventoryItemInstance* GetSelectedInteractableItemInstance() const;
 
@@ -49,15 +47,19 @@ protected:
 
 	void AbilityInputPressed(FGameplayTag TriggeredTag);
 	void AbilityInputReleased(FGameplayTag TriggeredTag);
+	void UIInputComplete(FGameplayTag CompleteTag);
 	void ToggleMouseMode(const FInputActionValue& InputActionValue);
 	void OnLockOrSwitchTarget(const FInputActionValue& InputActionValue);
 	
-	/*** `@BC`   描述: 缓存所控制角色   `BC@` ***/
+	
 	UPROPERTY(Transient)
 	UKitsuneAbilitySystemComponent* CachedKitsuneAbilitySystemComponent = nullptr;
 
 	UFUNCTION(BlueprintPure, Category = "Ability")
 	UKitsuneAbilitySystemComponent* GetKitsuneASCFromPawn();
+	
+	UPROPERTY(EditDefaultsOnly)
+	TArray<FKitsuneUIInputHotKey> UIHotKeys;
 
 private:
 	UPROPERTY(BlueprintReadWrite, Category = "Input", meta = (AllowPrivateAccess))

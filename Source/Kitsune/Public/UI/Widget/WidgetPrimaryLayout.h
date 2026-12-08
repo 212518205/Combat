@@ -1,8 +1,8 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "CommonUserWidget.h"
 #include "GameplayTags.h"
+#include "WidgetActivatableBase.h"
 #include "WidgetPrimaryLayout.generated.h"
 
 class UKitsuneActivatableWidgetStack;
@@ -14,7 +14,7 @@ class UCommonActivatableWidgetContainerBase;
  * 
  */
 UCLASS(Abstract, BlueprintType, meta = (DisableNaiveTick))
-class KITSUNE_API UWidgetPrimaryLayout : public UCommonUserWidget
+class KITSUNE_API UWidgetPrimaryLayout : public UWidgetActivatableBase
 {
 	GENERATED_BODY()
 	
@@ -35,11 +35,8 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void PopWidgetStackByTag(UPARAM(meta = (Categories = "UI.WidgetStack")) FGameplayTag InTag) const;
 	
-	UCommonActivatableWidget* GetTopWidget() const;
+	UCommonActivatableWidget* GetTopWidget(const FGameplayTag& WidgetStackTag) const;
 	void UpdateInteractState() const;	
-	
-protected:
-	
 	
 private:
 	UPROPERTY(Transient)

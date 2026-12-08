@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "CommonTypes/EnumTypes.h"
+#include "Input/KitsuneInputConfig.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "UI/Widget/Components/KitsuneCommonButtonBase.h"
 #include "UIManagerSubsystem.generated.h"
@@ -40,6 +41,10 @@ public:
 	void PushConfirmScreenToModalStackAsync(
 		const EConfirmScreenType InScreenType, const FText& InScreenTitle, const FText& InScreenMsg, 
 		TFunction<void(EConfirmScreenButtonResult)> ButtonClickedCallback) const ;
+
+	/** UI 热键入口：只在 MainHUD 上生效，直接把目标界面 Push 到指定栈；已有界面或有弹窗时忽略 */
+	void OnUIInputComplete(const FGameplayTag& StackTag, const FGameplayTag& WidgetTag);
+
 	static void ExistedSetInputMode(APlayerController* InPC, ECommonInputMode InMode, EMouseCaptureMode InCaptureMode,
 	                                bool bHideCursor);
 
@@ -52,4 +57,8 @@ public:
 protected:
 	UPROPERTY(BlueprintReadOnly)
 	UWidgetPrimaryLayout* RegisteredPrimaryLayout = nullptr;
+
+private:
+	/** 已经发起异步加载、但还没真正进栈的栈，防止连按热键重复打开 */
+	TSet<FGameplayTag> PendingPushStacks;
 };

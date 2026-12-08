@@ -42,20 +42,6 @@ void AKitsunePlayerControllerBase::ClientReturnToMainMenuWithTextReason_Implemen
 	Super::ClientReturnToMainMenuWithTextReason_Implementation(Reason);
 }
 
-void AKitsunePlayerControllerBase::TravelToLevel_Implementation(const FString& LevelName,
-                                                                TSubclassOf<AGameModeBase> GameModeClass, const bool bSeamless, const bool bListen)
-{
-	UWorld* World = GetWorld();
-	if (!World || LevelName.IsEmpty())return;
-	const FString TravelURL = BuildTravelURL(LevelName, GameModeClass, bSeamless, bListen);
-
-	// [KS-EDIT] bAbsolute 必须为 false，否则会丢掉当前 Host/Port，切图后 NetDriver 起不来
-	World->ServerTravel(TravelURL, false);
-	// [KS-EDIT] ServerTravel 默认把切换倒计时设为 ServerTravelPause（4 秒），压到 1 秒
-	World->NextSwitchCountdown = FMath::Min(World->NextSwitchCountdown, 1.0f);
-}
-
-
 void AKitsunePlayerControllerBase::Server_Authenticate_Implementation(const FString& InAccessToken)
 {
 	UKitsuneAuthSubsystem* Auth = UKitsuneAuthSubsystem::Get(this);
@@ -131,8 +117,8 @@ void AKitsunePlayerControllerBase::BeginPlay()
 	
 	if (!IsLocalController())return;
 	if (GetNetMode() == NM_Standalone)return;
-	
-	UKitsuneAuthSubsystem* Auth = UKitsuneAuthSubsystem::Get(this);
+
+	const UKitsuneAuthSubsystem* Auth = UKitsuneAuthSubsystem::Get(this);
 	if (!Auth || !Auth->IsLoggedIn())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Auth 本地未登录， 跳过 PlayerUID 写入"));
@@ -164,6 +150,8 @@ void AKitsunePlayerControllerBase::BeginPlay()
 void AKitsunePlayerControllerBase::SetupInputComponent()
 {
 	Super::SetupInputComponent();
+	
+	
 }
 
 void AKitsunePlayerControllerBase::OnPossess(APawn* InPawn)

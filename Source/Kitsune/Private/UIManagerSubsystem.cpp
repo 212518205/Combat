@@ -68,7 +68,7 @@ void UUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidge
 	TSoftClassPtr<UWidgetActivatableBase> WidgetClass =
 		UKitsuneWidgetFunctionLibrary::GetScreenSoftWidgetClassByTag(InWidgetTag);
 	UAssetManager::Get().GetStreamableManager().RequestAsyncLoad(WidgetClass.ToSoftObjectPath(),
-	    FStreamableDelegate::CreateLambda([this, InWidgetStackTag, AsyncPushCallback, InWidgetTag, WidgetClass]()
+	    FStreamableDelegate::CreateLambda([this, InWidgetStackTag, AsyncPushCallback, WidgetClass]()
 		      {
 			       UClass* LoadedWidgetClass = WidgetClass.Get();
 			       check(LoadedWidgetClass && RegisteredPrimaryLayout);
@@ -86,6 +86,29 @@ void UUIManagerSubsystem::PushSoftWidgetToStackAsync(const FGameplayTag& InWidge
 			        CreatedWidget);
 		       })
 	);
+}
+
+void UUIManagerSubsystem::OnUIInputComplete(const FGameplayTag& StackTag, const FGameplayTag& WidgetTag)
+{
+	if (!RegisteredPrimaryLayout || !StackTag.IsValid() || !WidgetTag.IsValid()) return;
+
+	if (!RegisteredPrimaryLayout->GetTopWidget(KitsuneGameplayTags::UI_WidgetStack_HudStack)) return;
+
+	if (RegisteredPrimaryLayout->GetTopWidget(StackTag)) return;
+
+	if (RegisteredPrimaryLayout->GetTopWidget(KitsuneGameplayTags::UI_WidgetStack_ModalStack)) return;
+
+	if (PendingPushStacks.Contains(StackTag)) return;
+	PendingPushStacks.Add(StackTag);
+
+	PushSoftWidgetToStackAsync(StackTag, WidgetTag,
+		[this, StackTag](const EAsyncPushWidgetState PushState, UWidgetActivatableBase*)
+		{
+			if (PushState == EAsyncPushWidgetState::AfterPush)
+			{
+				PendingPushStacks.Remove(StackTag);
+			}
+		});
 }
 
 void UUIManagerSubsystem::PushConfirmScreenToModalStackAsync(const EConfirmScreenType InScreenType,

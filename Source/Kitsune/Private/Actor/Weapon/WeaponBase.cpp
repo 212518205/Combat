@@ -21,8 +21,14 @@ AWeaponBase::AWeaponBase()
 
 void AWeaponBase::EquipWeaponToCharacter(ACharacterBase* TargetCharacter) const
 {
+	if (!WeaponDataInfo || !TargetCharacter)
+	{
+		return;
+	}
+
+	// 只授予能力：能力是权威状态，只有服务端能给。
+	// 移动参数不是复制属性，由 UKitsuneCombatComponent 通过复制的 CurrentWeaponProperties 下发到两端。
 	WeaponDataInfo->GiveAbilitiesToASC(TargetCharacter->GetAbilitySystemComponent(), WeaponLevel);
-	WeaponDataInfo->ModifyCharacterData(TargetCharacter);
 }
 
 void AWeaponBase::GiveWeaponInitialAbilityToASC(UAbilitySystemComponent* TargetASC) const
@@ -71,6 +77,16 @@ void AWeaponBase::OnWeaponEndOverlap(UPrimitiveComponent* OverlappedComponent, A
 
 void AWeaponBase::UnequipWeaponFromCharacter(ACharacterBase* TargetCharacter) const
 {
+	if (!WeaponDataInfo || !TargetCharacter)
+	{
+		return;
+	}
+
+	// 只收回能力；移动参数回到初始配置由 CombatComponent 负责
 	WeaponDataInfo->ClearAbilitiesFromASC(TargetCharacter->GetAbilitySystemComponent());
-	WeaponDataInfo->ResetCharacterData(TargetCharacter);
+}
+
+FCharacterProperties AWeaponBase::GetWeaponCharacterProperties() const
+{
+	return WeaponDataInfo ? WeaponDataInfo->CharacterProperties : FCharacterProperties();
 }

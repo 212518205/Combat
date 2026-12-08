@@ -3,7 +3,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "CommonTypes/StructTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "KitsunePlayerControllerBase.generated.h"
 
@@ -19,13 +18,8 @@ class KITSUNE_API AKitsunePlayerControllerBase : public APlayerController
 public:
 	virtual void OnRep_Pawn() override;
 	virtual void ClientReturnToMainMenuWithTextReason_Implementation(const FText& ReturnReason) override;
-protected:
-	UFUNCTION(Server, Reliable, BlueprintCallable)
-	void TravelToLevel(const FString& LevelName,
-					   TSubclassOf<AGameModeBase> GameModeClass,
-					   const bool bSeamless,
-					   const bool bListen); 
 	
+protected:
 	UFUNCTION(Server, Reliable)
 	void Server_Authenticate(const FString& InAccessToken);
 	

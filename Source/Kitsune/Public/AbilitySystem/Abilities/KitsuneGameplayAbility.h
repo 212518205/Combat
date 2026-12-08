@@ -29,7 +29,7 @@ public:
 	virtual UKitsuneCombatComponent* GetPawnCombatComponentFromActorInfo() const;
 	
 	virtual void OnGiveAbility(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec) override;
-	
+
 	UPROPERTY(EditDefaultsOnly, Category = "Kitsune | Info", meta = (Categories = "Ability.Type"))
 	FGameplayTag AbilityTypeTag = KitsuneGameplayTags::Ability_Type_Hidden;
 
@@ -38,10 +38,13 @@ public:
 	FString GetDisplayName() const { return DisplayName; }
 	UTexture2D* GetAbilityIcon() const { return AbilityIcon; }
 	FGameplayTag GetCooldownTag() const { return CooldownTag; }
-
 	int32 GetSlotIndex() const { return SlotIndex; }
 
 protected:
+	/***  Owner Character   `BC@` ***/
+	UFUNCTION(BlueprintCallable, meta = (ExpandBoolAsExecs = "OutBool", DeterminesOutputType = "OwnerClass", DisplayName = "GetAvatarActor"))
+	AActor* K2_GetAvatarActor(TSubclassOf<AActor> OwnerClass, bool& OutBool) const;
+	
 	/*** `@BC`   描述: 追加能力Give是否激活策略   `BC@` ***/	
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	                             const FGameplayAbilityActivationInfo ActivationInfo,
@@ -49,7 +52,25 @@ protected:
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	                        const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility,
 	                        bool bWasCancelled) override;
-	
+
+	/***  GE的创建与应用   `BC@` ***/
+	UFUNCTION(BlueprintPure, Category = "Kitsune | Player")
+	FGameplayEffectSpecHandle MakeDamageEffectSpecHandle(const TSubclassOf<UGameplayEffect> EffectClass,
+		FGameplayTag AttackType,
+		float AttackPowerMultiplier) const;
+
+	static FActiveGameplayEffectHandle NativeApplyGameplayEffectSpecToTarget(const FGameplayEffectSpecHandle& SpecHandle,AActor* TargetActor);
+
+	UFUNCTION(BlueprintCallable, Category = "Kitsune | Ability",
+		meta = (DisplayName = "ApplyGameplayEffectSpecToTarget", ExpandEnumAsExecs = ApplySuccessType))
+	static FActiveGameplayEffectHandle BP_ApplyGameplayEffectSpecToTarget(const FGameplayEffectSpecHandle& SpecHandle,
+		AActor* TargetActor, EKitsuneSuccessType& ApplySuccessType);
+
+	/***  更新MotionWarping目标   `BC@` ***/
+	UFUNCTION(BlueprintCallable)
+	void UpdateWarpingTarget() const;
+
+	/***  Motion Warping   `BC@` ***/
 	UPROPERTY(EditDefaultsOnly, Category = "MotionWarping")
 	bool bMotionWarpingEnable = false;
 
@@ -62,22 +83,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kitsune | Policy")
 	EKitsuneAbilityActivationPolicy ActivationPolicy = EKitsuneAbilityActivationPolicy::OnTriggered;
 
-	UFUNCTION(BlueprintPure, Category = "Kitsune | Player")
-	FGameplayEffectSpecHandle MakeDamageEffectSpecHandle(const TSubclassOf<UGameplayEffect> EffectClass,
-		FGameplayTag AttackType,
-		float AttackPowerMultiplier) const;
-
-	static FActiveGameplayEffectHandle NativeApplyGameplayEffectSpecToTarget(const FGameplayEffectSpecHandle& SpecHandle,AActor* TargetActor);
-
-	UFUNCTION(BlueprintCallable, Category = "Kitsune | Ability",
-		meta = (DisplayName = "ApplyGameplayEffectSpecToTarget", ExpandEnumAsExecs = ApplySuccessType))
-	static FActiveGameplayEffectHandle BP_ApplyGameplayEffectSpecToTarget(const FGameplayEffectSpecHandle& SpecHandle,
-		AActor* TargetActor, EKitsuneSuccessType& ApplySuccessType);
-	
-	UFUNCTION(BlueprintCallable)
-	void UpdateWarpingTarget() const;
-
-protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Kitsune | Info")
 	TObjectPtr<UTexture2D> AbilityTriggerKeyIcon;
 	
@@ -87,7 +92,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Kitsune | Info")
 	FString DisplayName;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Kitsune | Info", meta = (Categories = "Player.AbilityCooldown"))
+	UPROPERTY(EditDefaultsOnly, Category = "Kitsune | Info", meta = (Categories = "Player.Cooldown"))
 	FGameplayTag CooldownTag = FGameplayTag::EmptyTag;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Kitsune | Info")

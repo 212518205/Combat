@@ -55,3 +55,35 @@
    - BaseURL 与 ControlPlaneURL 两套并存
 
 ---
+
+
+#### DevLog - 2026.12.06 00:03
+
+##### *本次完成*
+- 
+
+##### 遇到问题
+- LocalMenu和MainHUD放到不同栈后，LocalMenu Deactive后，没有父级配置可以应用，MainHUD没有自动激活，导致鼠标无法隐藏，游戏接收不到输入
+
+  解决办法：将PrimaryLayout改为了ActivableWidget子类，依靠CommonUI往哥父级依次寻找的特性激活输入配置
+
+##### 下次计划
+- 
+
+---
+
+#### DevLog - 2026.12.08
+
+##### *本次完成*
+- 装备武器后镜头不能控制转向、侧移消失：CharacterProperties 只在 authority 应用且不是复制属性；改用 EKitsuneRotationMode 枚举，初始/武器配置改为复制下发，客户端 OnRep 应用
+- 闪避八方向：服务端 GetLastInputVector 恒为 0，改用 Get Current Acceleration（服务端由 MoveAutonomous 写入）
+- ASC 补齐 ServerSetInputPressed / ServerSetInputReleased 转发，需要双端语义的能力开 bReplicateInputDirectly
+- 标签工具改为 loose + replicated 成对写入
+
+##### 遇到问题
+- OnPressed/OnReleased 只在收到输入的一端触发，在里面播根运动蒙太奇会被位置校正拉回；权威逻辑一律放 ActivateAbility
+
+##### 下次计划
+- 跑 / 超跑、闪避无敌窗 GE、初始与武器 DA 重填 RotationMode
+
+---

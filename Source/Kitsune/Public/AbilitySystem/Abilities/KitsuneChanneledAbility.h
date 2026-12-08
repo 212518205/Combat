@@ -36,10 +36,10 @@ protected:
 	virtual void OnChannelBegin();
 	virtual void OnChannelEnd(float ChannelTime);
 
-	UFUNCTION(BlueprintImplementableEvent)
+	UFUNCTION(BlueprintImplementableEvent, DisplayName = "OnChannelBegin")
 	void K2_OnChannelBegin();
 
-	UFUNCTION(BlueprintImplementableEvent)
+	UFUNCTION(BlueprintImplementableEvent, DisplayName = "OnChannelEnd")
 	void K2_OnChannelEnd(float ChannelTime);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (Categories = "Shared.Status"))

@@ -49,38 +49,18 @@ void UWidgetPrimaryLayout::PopWidgetStackByTag(FGameplayTag InTag) const
 	WidgetStack->PopWidget();
 }
 
-UCommonActivatableWidget* UWidgetPrimaryLayout::GetTopWidget() const
+UCommonActivatableWidget* UWidgetPrimaryLayout::GetTopWidget(const FGameplayTag& WidgetStackTag) const
 {
-	FGameplayTag StackTags[3] = {
-		KitsuneGameplayTags::UI_WidgetStack_HudStack,
-		KitsuneGameplayTags::UI_WidgetStack_GameMenu,
-		KitsuneGameplayTags::UI_WidgetStack_ModalStack
-	};
-	UCommonActivatableWidget* TopWidget = nullptr;
-	
-	for (const FGameplayTag& StackTag : StackTags)
-	{
-		// [KS-CRASH-FIX] FrontEnd 只注册了 FrontendStack / ModalStack，HudStack 和 GameMenu 不存在。
-		// 原写法 FindRef(StackTag)->GetActiveWidget() 会直接对 nullptr 解引用。
-		const UKitsuneActivatableWidgetStack* Stack = GameplayTagToStackMap.FindRef(StackTag);
-		if (!Stack) continue;
-
-		if (UCommonActivatableWidget* DisplayWidget = Stack->GetActiveWidget(); DisplayWidget && DisplayWidget->IsActivated())
-		{
-			TopWidget = DisplayWidget;
-		}
-	}
-	
-	return TopWidget;
+	// 用 FindRef 而不是 FindWidgetStackByTag：Frontend 只注册了部分栈，查不到时返回空即可
+	UKitsuneActivatableWidgetStack* const* Found = GameplayTagToStackMap.Find(WidgetStackTag);
+	return (Found && *Found) ? (*Found)->GetActiveWidget() : nullptr;
 }
 
 void UWidgetPrimaryLayout::UpdateInteractState() const
 {
-	// [KS-CRASH-FIX] 没有 Pawn（FrontEnd、未 Possess、观战）时，"能否拾取"这件事没有意义，
-	// 直接跳过，避免下游去取 ASC 时拿到 nullptr
 	if (!GetOwningPlayerPawn()) return;
 
-	if (const UCommonActivatableWidget* TopWidget = GetTopWidget(); TopWidget && TopWidget->IsA(UWidgetMainHudScreen::StaticClass()))
+	if (const UCommonActivatableWidget* TopWidget = GetTopWidget(KitsuneGameplayTags::UI_WidgetStack_HudStack); TopWidget && TopWidget->IsA(UWidgetMainHudScreen::StaticClass()))
 	{
 		UKitsuneFunctionLibrary::AddGameplayTagToActorIfNone(GetOwningPlayerPawn(), KitsuneGameplayTags::Player_Status_Pickupable);
 	}else

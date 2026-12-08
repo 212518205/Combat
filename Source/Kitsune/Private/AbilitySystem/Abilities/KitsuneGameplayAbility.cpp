@@ -28,9 +28,16 @@ void UKitsuneGameplayAbility::OnGiveAbility(const FGameplayAbilityActorInfo* Act
 	}
 }
 
+AActor* UKitsuneGameplayAbility::K2_GetAvatarActor(const TSubclassOf<AActor> OwnerClass, bool& OutBool) const
+{
+	const AActor* AvatarActor = GetAvatarActorFromActorInfo();
+	OutBool = OwnerClass && IsValid(AvatarActor) && AvatarActor->IsA(OwnerClass);
+	return OutBool ? const_cast<AActor*>(AvatarActor) : nullptr;
+}
+
 void UKitsuneGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
-	const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
-	const FGameplayEventData* TriggerEventData)
+                                              const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
+                                              const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 	

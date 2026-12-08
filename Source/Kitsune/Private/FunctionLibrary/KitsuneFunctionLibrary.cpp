@@ -9,33 +9,35 @@
 
 void UKitsuneFunctionLibrary::AddGameplayTagToActorIfNone(AActor* TargetActor, const FGameplayTag ActorTag)
 {
-	// [KS-CRASH-FIX] FrontEnd / Pawn 尚未生成时 TargetActor 为空，ASC 取出为 nullptr，
-	// 原写法直接 TargetASC-> 会 EXCEPTION_ACCESS_VIOLATION（读 offset 0x170）
 	UKitsuneAbilitySystemComponent* TargetASC = NativeGetKitsuneASCFromActor(TargetActor);
-	if (!TargetASC) return;
+	if (!TargetASC || !ActorTag.IsValid()) return;
 
-	if (!TargetASC->HasMatchingGameplayTag(ActorTag))
+	if (TargetASC->HasMatchingGameplayTag(ActorTag)) return;
+
+	TargetASC->AddLooseGameplayTag(ActorTag);
+	if (TargetASC->IsOwnerActorAuthoritative())
 	{
-		TargetASC->AddLooseGameplayTag(ActorTag);
+		TargetASC->AddReplicatedLooseGameplayTag(ActorTag);
 	}
 }
 
 void UKitsuneFunctionLibrary::TryRemoveGameplayTagFromActor(AActor* TargetActor, const FGameplayTag ActorTag)
 {
-	// [KS-CRASH-FIX] 同上：TargetActor 为空时 ASC 为 nullptr，必须提前返回
 	UKitsuneAbilitySystemComponent* TargetASC = NativeGetKitsuneASCFromActor(TargetActor);
-	if (!TargetASC) return;
+	if (!TargetASC || !ActorTag.IsValid()) return;
 
-	if (TargetASC->HasMatchingGameplayTag(ActorTag))
+	if (!TargetASC->HasMatchingGameplayTag(ActorTag)) return;
+
+	TargetASC->RemoveLooseGameplayTag(ActorTag);
+	if (TargetASC->IsOwnerActorAuthoritative())
 	{
-		TargetASC->RemoveLooseGameplayTag(ActorTag);
+		TargetASC->RemoveReplicatedLooseGameplayTag(ActorTag);
 	}
 }
 
 bool UKitsuneFunctionLibrary::NativeDoesActorHaveTag(AActor* TargetActor, const FGameplayTag CheckedTag)
 {
-	// [KS-CRASH-FIX] 同上：TargetActor 为空时 ASC 为 nullptr，按"没有该 Tag"处理
-	UKitsuneAbilitySystemComponent* TargetASC = NativeGetKitsuneASCFromActor(TargetActor);
+	const UKitsuneAbilitySystemComponent* TargetASC = NativeGetKitsuneASCFromActor(TargetActor);
 	if (!TargetASC) return false;
 
 	return TargetASC->HasMatchingGameplayTag(CheckedTag);

@@ -98,12 +98,18 @@ void AKitsuneCharacter::InitAbilityInfo()
 
 	AttributeSet = KitsunePlayerState->GetAttributeSet();
 
+	// 移动参数不是复制属性，两端必须各自应用，否则客户端会一直用构造函数里的默认值，
+	// 与服务端的移动模型不一致（朝向、侧移、闪避方向全部跟着错）
+	if (InitialInfoData)
+	{
+		SetCharacterProperties(InitialInfoData->CharacterProperties);
+	}
+
 	if (HasAuthority())
 	{
 		if (InitialInfoData && GetAbilitySystemComponent())
 		{
 			InitialInfoData->InitAbilityAndEffectToASC(GetAbilitySystemComponent(), CharacterLevel);
-			SetCharacterProperties(InitialInfoData->CharacterProperties);
 		}
 		ActorTeamID = FGenericTeamId(static_cast<uint8>(EKitsuneTeamID::TeamA));
 	}

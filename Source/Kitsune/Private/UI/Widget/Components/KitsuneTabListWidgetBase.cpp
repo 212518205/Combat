@@ -7,7 +7,6 @@
 #include "UI/Widget/Components/KitsuneCommonButtonBase.h"
 
 
-#if WITH_EDITOR
 void UKitsuneTabListWidgetBase::RequestRegisterTab(const FName& InTabID, const FText& InTabDisplayName)
  {
  	RegisterTab(InTabID, TabButtonEntryWidgetClass, nullptr);
@@ -17,6 +16,7 @@ void UKitsuneTabListWidgetBase::RequestRegisterTab(const FName& InTabID, const F
  	}
  }
 
+#if WITH_EDITOR
 void UKitsuneTabListWidgetBase::ValidateCompiledDefaults(class IWidgetCompilerLog& CompileLog) const
 {
 	Super::ValidateCompiledDefaults(CompileLog);

@@ -55,17 +55,47 @@ AWeaponBase* UKitsuneCombatComponent::GetCurrentCarriedWeapon() const
 void UKitsuneCombatComponent::SetCurrentWeapon_Implementation(const FGameplayTag& WeaponTag)
 {
 	ACharacterBase* OwningCharacter = Cast<ACharacterBase>(GetOwningPawn());
+	if (!OwningCharacter)
+	{
+		return;
+	}
 
 	if (const AWeaponBase* LastWeapon = GetCurrentCarriedWeapon())
 	{
 		LastWeapon->UnequipWeaponFromCharacter(OwningCharacter);
 	}
+
+	FCharacterProperties NewProperties;
+	if (const UDataAssetStartDataBase* InitialData = OwningCharacter->GetInitialInfoData())
+	{
+		NewProperties = InitialData->CharacterProperties;
+	}
+
 	if (const AWeaponBase* CurrentFoundWeapon = FindWeaponByTag(WeaponTag))
 	{
 		CurrentFoundWeapon->EquipWeaponToCharacter(OwningCharacter);
+		NewProperties = CurrentFoundWeapon->GetWeaponCharacterProperties();
 	}
+
+	/*** TODO: 改为SetReplicatedProperty... [2026年12月8日 0:24:05 来自`@BC@`] ***/
+	// 服务端没有 OnRep，自己应用一次；客户端靠 CurrentWeaponProperties 的复制回调应用
+	CurrentWeaponProperties = NewProperties;
+	ApplyCharacterProperties(CurrentWeaponProperties);
 	
 	SetReplicatedProperty(this,CurrentWeaponTag, WeaponTag, &ThisClass::OnRep_CurrentWeaponTag);
+}
+
+void UKitsuneCombatComponent::OnRep_CurrentWeaponProperties()
+{
+	ApplyCharacterProperties(CurrentWeaponProperties);
+}
+
+void UKitsuneCombatComponent::ApplyCharacterProperties(const FCharacterProperties& Properties) const
+{
+	if (ACharacterBase* OwningCharacter = Cast<ACharacterBase>(GetOwningPawn()))
+	{
+		OwningCharacter->SetCharacterProperties(Properties);
+	}
 }
 
 
@@ -91,6 +121,7 @@ void UKitsuneCombatComponent::GetLifetimeReplicatedProps(TArray<class FLifetimeP
 
 	DOREPLIFETIME_CONDITION(UKitsuneCombatComponent, CurrentWeaponTag, COND_None);
 	DOREPLIFETIME_CONDITION(UKitsuneCombatComponent, CarriedWeapons, COND_None);
+	DOREPLIFETIME_CONDITION(UKitsuneCombatComponent, CurrentWeaponProperties, COND_OwnerOnly);
 }
 
 // ReSharper disable CppMemberFunctionMayBeConst

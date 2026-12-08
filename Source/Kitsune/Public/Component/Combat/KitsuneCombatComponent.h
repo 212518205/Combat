@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Characters/Data/DataAssetStartDataBase.h"
 #include "Component/KitsuneExtensionComponent.h"
 #include "KitsuneCombatComponent.generated.h"
 
@@ -47,8 +48,17 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentWeaponTag, BlueprintReadWrite, Category = "Weapon")
 	FGameplayTag CurrentWeaponTag = FGameplayTag();
 
+	/***  当前装备的移动参数。移动参数不是复制属性，所以把配置本身复制过去   `BC@` ***/
+	UPROPERTY(ReplicatedUsing = OnRep_CurrentWeaponProperties)
+	FCharacterProperties CurrentWeaponProperties;
+
 	UFUNCTION()
 	void OnRep_CurrentWeaponTag(const FGameplayTag& OldValue);
+
+	UFUNCTION()
+	void OnRep_CurrentWeaponProperties();
+
+	void ApplyCharacterProperties(const FCharacterProperties& Properties) const;
 
 	TArray<TObjectPtr<AActor>> OverlappedActors;
 

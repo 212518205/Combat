@@ -32,20 +32,26 @@ function mapUrl(map, host) {
 
 async function provisionLocal(host, map, usedPorts) {
   const spawnCfg = host.spawn || {};
-  if (!spawnCfg.editor || !spawnCfg.project) {
-    throw new Error(`host ${host.id} 缺少 spawn.editor / spawn.project，无法 local 起 DS`);
+  if (!spawnCfg.editor) {
+    throw new Error(`host ${host.id} 缺少 spawn.editor，无法 local 起 DS`);
+  }
+  if (!fs.existsSync(spawnCfg.editor)) {
+    // 不查的话 spawn 会抛未捕获的 error 事件，把整个 Node 进程带崩
+    throw new Error(`host ${host.id} 的 spawn.editor 不存在：${spawnCfg.editor}`);
   }
 
   const port = await hosts.pickFreePort(host, usedPorts);
   if (!port) throw new Error(`host ${host.id} 的 port_range 里没有空端口`);
 
-  const args = [
-    spawnCfg.project,
+  const args = [];
+  // 用 -project= 而不是裸路径：Server/Game 版 exe 不会按 KitsuneServer.uproject 去自动探测
+  if (spawnCfg.project) args.push(`-project=${spawnCfg.project}`);
+  args.push(
     mapUrl(map, host),
     '-server',
     `-port=${port}`,
     ...(Array.isArray(spawnCfg.extra_args) ? spawnCfg.extra_args : []),
-  ];
+  );
 
   const logFile = path.join(logDir(), `${host.id}-${port}-${Date.now()}.log`);
   const fd = fs.openSync(logFile, 'a');

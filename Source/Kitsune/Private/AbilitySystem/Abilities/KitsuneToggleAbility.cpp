@@ -3,13 +3,46 @@
 #include "AbilitySystem/Abilities/KitsuneToggleAbility.h"
 #include "AbilitySystemComponent.h"
 
-void UKitsuneToggleAbility::InputPressed(const FGameplayAbilitySpecHandle Handle,
-                                         const FGameplayAbilityActorInfo* ActorInfo,
-                                         const FGameplayAbilityActivationInfo ActivationInfo)
+void UKitsuneToggleAbility::OnGiveAbility(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec)
 {
-	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
+	Super::OnGiveAbility(ActorInfo, Spec);
+	
+	if (!ActorInfo || !ActorInfo->AbilitySystemComponent.IsValid() || !ToggleStateTag.IsValid())return;
 
-	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+	if (UAbilitySystemComponent* ASC = ActorInfo->AbilitySystemComponent.Get())
+	{
+		ToggleTagEventHandle = ASC->RegisterGameplayTagEvent(ToggleStateTag, EGameplayTagEventType::NewOrRemoved).
+		AddUObject(this, &ThisClass::HandleToggleTagChanged);
+	}
+	
+	if (IsToggleOn())
+	{
+		HandleToggleStateChanged(true);
+		OnToggleStateChanged(true);
+	}
+}
+
+void UKitsuneToggleAbility::OnRemoveAbility(const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilitySpec& Spec)
+{
+	if (!ActorInfo || !ActorInfo->AbilitySystemComponent.IsValid() || !ToggleStateTag.IsValid())return;
+
+	if (UAbilitySystemComponent* ASC = ActorInfo->AbilitySystemComponent.Get())
+	{
+		ASC->UnregisterGameplayTagEvent(ToggleTagEventHandle, ToggleStateTag, EGameplayTagEventType::NewOrRemoved);
+	}
+	
+	Super::OnRemoveAbility(ActorInfo, Spec);
+}
+
+void UKitsuneToggleAbility::HandleToggleTagChanged(const FGameplayTag NewTag, int32 TagCount)
+{
+	HandleToggleStateChanged(TagCount > 0);
+	OnToggleStateChanged(TagCount > 0);
+}
+
+void UKitsuneToggleAbility::HandleToggleStateChanged(const bool bNewState)
+{
 }
 
 bool UKitsuneToggleAbility::IsToggleOn() const
@@ -24,56 +57,31 @@ void UKitsuneToggleAbility::ActivateAbility(const FGameplayAbilitySpecHandle Han
                                              const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
-
-	if (!IsActive())
-	{
-		return;
-	}
-
-	ensureAlwaysMsgf(ToggleStateTag.IsValid(),
-		TEXT("%s 未配置 ToggleStateTag：IsToggleOn() 将恒为 false，K2_OnToggleOff 不会触发"), *GetName());
-
-	if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+	
+	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+	if (!ASC || !ToggleStateTag.IsValid() || !ToggleOnEffect)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
 	}
-
-	if (ToggleStateTag.IsValid())
+	
+	if (ASC->IsOwnerActorAuthoritative())
 	{
-		if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+		if (IsToggleOn())
 		{
-			ASC->AddReplicatedLooseGameplayTag(ToggleStateTag);
+			ASC->RemoveActiveGameplayEffectBySourceEffect(ToggleOnEffect, ASC);
+		}
+		else
+		{
+			if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+			{
+				EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+				return;
+			}
+			ASC->ApplyGameplayEffectToSelf(
+				ToggleOnEffect->GetDefaultObject<UGameplayEffect>(), GetAbilityLevel(), ASC->MakeEffectContext());
 		}
 	}
-
-	OnToggleOn();
-}
-
-void UKitsuneToggleAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
-                                        const FGameplayAbilityActorInfo* ActorInfo,
-                                        const FGameplayAbilityActivationInfo ActivationInfo,
-                                        bool bReplicateEndAbility, bool bWasCancelled)
-{
-	if (IsToggleOn())
-	{
-		if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
-		{
-			ASC->RemoveReplicatedLooseGameplayTag(ToggleStateTag);
-		}
-
-		OnToggleOff();
-	}
-
-	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
-}
-
-void UKitsuneToggleAbility::OnToggleOn()
-{
-	K2_OnToggleOn();
-}
-
-void UKitsuneToggleAbility::OnToggleOff()
-{
-	K2_OnToggleOff();
+	
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }

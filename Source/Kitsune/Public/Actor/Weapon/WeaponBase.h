@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "AbilitySystemComponent.h"
 #include "Actor/ItemBase.h"
+#include "Characters/Data/DataAssetStartDataBase.h"
 #include "WeaponBase.generated.h"
 
 
@@ -31,6 +32,9 @@ public:
 
 	FORCEINLINE UBoxComponent* GetWeaponBoxCollision() { return ItemOverlapBox; }
 	FORCEINLINE UDataAssetStartDataWeapon* GetWeaponInfo() const { return WeaponDataInfo; }
+
+	/** 武器的移动参数。Equip/Unequip 只处理能力（权威），移动参数由 CombatComponent 下发到两端 */
+	FCharacterProperties GetWeaponCharacterProperties() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	FGameplayTag WeaponTag;

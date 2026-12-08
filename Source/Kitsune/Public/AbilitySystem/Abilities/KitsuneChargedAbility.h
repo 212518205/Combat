@@ -40,13 +40,13 @@ protected:
 	virtual void OnCharged(float ChargeTime, float ChargePercent);
 	virtual void OnChargeCancelled();
 	
-	UFUNCTION(BlueprintImplementableEvent)
+	UFUNCTION(BlueprintImplementableEvent, DisplayName = "OnChargeBegin")
 	void K2_OnChargeBegin();
 	
-	UFUNCTION(BlueprintImplementableEvent)
+	UFUNCTION(BlueprintImplementableEvent, DisplayName = "OnCharged")
 	void K2_OnCharged(float ChargeTime, float ChargePercent);
 	
-	UFUNCTION(BlueprintImplementableEvent)
+	UFUNCTION(BlueprintImplementableEvent, DisplayName = "OnChargeCancelled")
 	void K2_OnChargeCancelled();
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kitsune", meta = (ClampMin = "0.0"))

@@ -15,6 +15,22 @@ class UInputMappingContext;
 class UInputAction;
 
 USTRUCT(BlueprintType)
+struct FKitsuneUIInputHotKey
+{
+	GENERATED_BODY()
+	
+	UPROPERTY(EditDefaultsOnly, meta = (Categories = "InputTag"))
+	FGameplayTag InputTag = FGameplayTag();
+	
+	UPROPERTY(EditDefaultsOnly, meta = (Categories = "UI.Widget"))
+	FGameplayTag WidgetTag = FGameplayTag();
+	
+	UPROPERTY(EditDefaultsOnly, meta = (Categories = "UI.WidgetStack"))
+	FGameplayTag StackTag = FGameplayTag();
+	
+};
+
+USTRUCT(BlueprintType)
 struct FKitsuneInputAction
 {
 	GENERATED_BODY()
@@ -22,7 +38,7 @@ struct FKitsuneInputAction
 	UPROPERTY(EditDefaultsOnly)
 	const UInputAction* InputAction = nullptr;
 
-	UPROPERTY(EditDefaultsOnly,meta = (Categories = "InputTag"))
+	UPROPERTY(EditDefaultsOnly, meta = (Categories = "InputTag"))
 	FGameplayTag InputTag = FGameplayTag();
 
 };
@@ -59,6 +75,9 @@ public:
 	
 	UPROPERTY(EditDefaultsOnly)
 	TArray<FKitsuneInputAction> NativeInputActions;
+	
+	UPROPERTY(EditDefaultsOnly)
+	TArray<FKitsuneInputAction> UIInputActions;
 	
 	UPROPERTY(EditDefaultsOnly)
 	TArray<FKitsuneInputMapping> InputMappings;
